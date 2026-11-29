@@ -50,6 +50,14 @@ Nothing from the volume is used. Changing a variable in `.env` needs
 
 ## Deploy
 
+> **One-time step before first deploying the Sentry removal:** change the command of
+> `daemon-912439` on Forge's *Daemons* page (or in `/etc/supervisor/conf.d/daemon-912439.conf`)
+> to match `supervisord.conf`, ending in `exec node server/index.mjs`, then confirm the daemon is
+> running. The deploy script does not apply this file. The new build has no
+> `server/sentry.server.config.mjs`, so the old `--import` command would stop the app from
+> starting. The new command also works with the previous build. Run `./snapshot.sh` to
+> check for drift, and delete the `SENTRY_*` variables from the server `.env`.
+
 1. Push to `main` → `deploy` job in `.github/workflows/ci.yml` (after `checks`, environment `production`) calls
    the Forge deploy-trigger URL (secret `FORGE_DEPLOY_URL`), waits for that deployment to finish via the Forge API
    (secrets `FORGE_API_TOKEN`, `FORGE_ORG`, `FORGE_SERVER_ID`, `FORGE_SITE_ID`) and checks that the site answers.
