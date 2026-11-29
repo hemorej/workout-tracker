@@ -278,6 +278,15 @@ export default defineNuxtConfig({
 
     css: ['~/assets/css/main.css'],
 
+    /**
+     * Bundle vue-router into the server build. Left external, 5.5.2's
+     * `__VUE_OPTIONS_API__` build flag is never replaced and every page render
+     * 500s with a ReferenceError. Try removing after a vue-router upgrade.
+     */
+    build: {
+        transpile: ['vue-router'],
+    },
+
     devtools: { enabled: false },
 
     /**
