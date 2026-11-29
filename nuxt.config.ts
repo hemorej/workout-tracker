@@ -32,28 +32,13 @@ export default defineNuxtConfig({
         '@nuxt/ui',
         'nuxt-auth-utils',
         '@pinia/nuxt',
-        '@sentry/nuxt/module',
     ],
 
-    /**
-     * Sentry error/performance monitoring. Runtime init lives in
-     * sentry.client.config.ts / sentry.server.config.ts and is a no-op unless
-     * SENTRY_DSN is set. Sourcemaps are only generated + uploaded (then deleted
-     * from the output) when SENTRY_AUTH_TOKEN is present at build time.
-     */
-    sentry: {
-        org: process.env.SENTRY_ORG,
-        project: process.env.SENTRY_PROJECT,
-        authToken: process.env.SENTRY_AUTH_TOKEN,
-        // Without a token there is nothing to upload to: skip the plugin entirely.
-        sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
-        buildTimeInstrumentation: false,
-    },
-    // Sourcemaps (client AND server) only when uploading to Sentry. The Vite SSR build
-    // otherwise emits maps for every chunk, which Nitro's rollup pass then re-reads.
+    // No sourcemaps in production builds. The Vite SSR build otherwise emits maps
+    // for every chunk, which Nitro's rollup pass then re-reads.
     sourcemap: {
-        client: process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false,
-        server: process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false,
+        client: false,
+        server: false,
     },
 
     /**
@@ -108,12 +93,6 @@ export default defineNuxtConfig({
      *   NUXT_ZWIFT_ACTIVITY_TOKEN → runtimeConfig.zwiftActivityToken
      */
     runtimeConfig: {
-        // The only `public` key: the Sentry DSN is write-only by design and the
-        // browser SDK needs it. Override at runtime with NUXT_PUBLIC_SENTRY_DSN.
-        public: {
-            sentry: { dsn: process.env.SENTRY_DSN },
-        },
-
         databaseUrl: process.env.DATABASE_URL,
 
         // Anthropic API access — AI coach workout generation. Static key,
@@ -320,23 +299,19 @@ export default defineNuxtConfig({
             // so .br files would never be served; skip the slow compression pass.
             brotli: false,
         },
-        // Keep the pg chain bundled. @sentry/nuxt externalizes instrumented
-        // packages; left external, postgres-interval's extensionless
-        // `xtend/mutable` import fails under Node ESM and every request 500s.
         // Nitro's esbuild pass defaults to es2019, which warns "Big integer literals are
         // not available" for tailwind-variants' `0n` (via Nuxt UI) on every deploy build.
         // The server runs on Node 26 (see `engines`), so a modern target is safe.
         esbuild: { options: { target: 'es2022' } },
-        // Server sourcemaps are only needed in production when uploading to Sentry
-        // (SENTRY_AUTH_TOKEN set); otherwise skip the transform/write cost.
+        // Server sourcemaps are skipped in production to save the transform/write cost.
         // Kept on locally in case you want to debug a build.
-        sourceMap: process.env.NODE_ENV !== 'production' || Boolean(process.env.SENTRY_AUTH_TOKEN),
+        sourceMap: process.env.NODE_ENV !== 'production',
     },
 
     /**
      * Route-level caching. Pages stay server-rendered (the dashboard (/) is
      * per-user and must not be cached). `/login` used to be prerendered, but that
-     * cost ~1 min per deploy (a throwaway Nitro bundle + Sentry upload) to save
+     * cost ~1 min per deploy (a throwaway Nitro bundle) to save
      * milliseconds on a single-user app's login page.
      *
      * The icon files under `public/` have no content hash in their filename

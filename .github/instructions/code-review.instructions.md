@@ -45,7 +45,7 @@ Security:
 - Every query that reads or changes user data must be scoped to the user. Workout mutations filter by both `id` and `userId`.
 - API routes require a session unless intentionally public. Public webhook, sync and reconcile routes must check their secret in constant time before any database, filesystem or outbound network work.
 - Uploaded FIT and `.zwo` files and third-party responses are untrusted. Keep size, duration, depth and repeat limits.
-- Never log or send to Sentry any secrets, tokens, cookies, request bodies or personal data.
+- Never log any secrets, tokens, cookies, request bodies or personal data.
 - Registration stays disabled. Login always runs the password hash, even for unknown emails.
 
 Data correctness:
