@@ -5,7 +5,7 @@ name: CI
 # no substring(), so a short SHA isn't possible here; run_number is used instead.
 run-name: "${{ github.event_name == 'push' && format('Deploy to production (#{0})', github.run_number) || format('CI: {0}', github.event.pull_request.title) }}"
 
-# Gate for deploys: tests and typechecks only. Dependency audits run
+# Gate for deploys: typecheck, tests, build and a smoke test. Dependency audits run
 # separately (audit.yml) so a newly disclosed advisory can't block an
 # unrelated deploy. Frozen-lockfile install so CI can never silently
 # re-resolve versions outside what's in pnpm-lock.yaml.
@@ -37,6 +37,31 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      - name: Build
+        run: pnpm build
+        env:
+          NODE_ENV: production
+
+      # Some failures only show up when the built server renders a page, with
+      # the build itself succeeding. /login renders without a database.
+      - name: Smoke test the built server
+        env:
+          NODE_ENV: production
+          PORT: "3000"
+          NUXT_SESSION_PASSWORD: ci-smoke-test-only-not-a-real-secret
+        run: |
+          node .output/server/index.mjs > server.log 2>&1 &
+          server=$!
+          status=0
+          curl -fsS --max-time 10 --retry 10 --retry-delay 1 --retry-connrefused \
+            -o /dev/null http://127.0.0.1:3000/login || status=$?
+          kill "$server" || true
+          if [ "$status" -ne 0 ]; then
+            cat server.log
+            echo "::error::The built server failed to render /login"
+          fi
+          exit "$status"
 
   # Deploys only after `checks` passes, and only for pushes to main (never PRs).
   # Quick Deploy is off in Forge; this calls the site's Deployment Trigger URL,
