@@ -13,6 +13,10 @@ minimumReleaseAge: 4320
 # patches you've manually verified): add the package name here.
 # minimumReleaseAgeExclude:
 #   - some-package
+minimumReleaseAgeExclude:
+  # tar 7.5.24: published 2026-11-26 with npm provenance, diff reviewed. Safe to
+  # remove after 2026-11-29 17:40 UTC.
+  - tar@7.5.24
 
 overrides:
   '@nuxt/schema': '^4.6.4'

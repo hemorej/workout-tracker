@@ -194,8 +194,6 @@ ANTHROPIC_API_KEY=
 # Optional — app log verbosity (silly|trace|debug|info|warn|error|fatal), default info
 LOG_LEVEL=info
 
-# Optional — Sentry error reporting; unset disables it
-SENTRY_DSN=
 ```
 
 ### 4. Create the database

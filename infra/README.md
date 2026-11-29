@@ -9,7 +9,7 @@ everything specific to this app. Facts as of 2026-10-23.
 | | |
 |---|---|
 | Domain | `sprocket.jerome-arfouche.ca` (`www.` → apex, port 80 → https) |
-| Stack | Nuxt 4 / Nitro (`node --import ./server/sentry.server.config.mjs server/index.mjs`) behind nginx, PostgreSQL (`sprocketdb`) |
+| Stack | Nuxt 4 / Nitro (`node server/index.mjs`) behind nginx, PostgreSQL (`sprocketdb`) |
 | Process | supervisor program `daemon-912439`, `user=forge`, **port 8000**, log `/home/forge/.forge/daemon-912439.log` |
 | Site root | `/home/forge/sprocket.jerome-arfouche.ca/current/` → `releases/<id>/`, 4 releases kept (Forge setting); nginx serves `current/.output/public` and proxies the rest to `0.0.0.0:8000` |
 | Forge site id | `3264841` |
@@ -49,6 +49,14 @@ Nothing from the volume is used. Changing a variable in `.env` needs
 `sudo supervisorctl restart daemon-912439:daemon-912439_00`.
 
 ## Deploy
+
+> **One-time step before first deploying the Sentry removal:** change the command of
+> `daemon-912439` on Forge's *Daemons* page (or in `/etc/supervisor/conf.d/daemon-912439.conf`)
+> to match `supervisord.conf`, ending in `exec node server/index.mjs`, then confirm the daemon is
+> running. The deploy script does not apply this file. The new build has no
+> `server/sentry.server.config.mjs`, so the old `--import` command would stop the app from
+> starting. The new command also works with the previous build. Run `./snapshot.sh` to
+> check for drift, and delete the `SENTRY_*` variables from the server `.env`.
 
 1. Push to `main` → `deploy` job in `.github/workflows/ci.yml` (after `checks`, environment `production`) calls
    the Forge deploy-trigger URL (secret `FORGE_DEPLOY_URL`), waits for that deployment to finish via the Forge API

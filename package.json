@@ -29,7 +29,6 @@
         "@iconify-json/heroicons": "^1.2.3",
         "@nuxt/ui": "^4.13.0",
         "@pinia/nuxt": "^1.0.3",
-        "@sentry/nuxt": "^11.14.0",
         "@types/node": "^26.6.6",
         "@types/pg": "^8.23.1",
         "drizzle-kit": "^0.31.11",
