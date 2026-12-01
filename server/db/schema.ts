@@ -244,6 +244,14 @@ export const workouts = pgTable(
      */
     laps: jsonb('laps').$type<WorkoutLap[]>(),
 
+    /**
+     * True from the moment an auto-ingest (Wahoo webhook / Zwift upload)
+     * CREATES this row until the web app first shows the celebration for it
+     * (claimed atomically by POST /api/workouts/celebrate). Always false for
+     * manual and pre-existing rows.
+     */
+    celebratePending: boolean('celebrate_pending').notNull().default(false),
+
     /** Row creation timestamp (UTC) */
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },

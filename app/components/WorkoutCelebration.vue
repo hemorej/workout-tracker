@@ -1,0 +1,152 @@
+<script setup lang="ts">
+/**
+ * Confetti + encouraging message when an auto-uploaded ride has landed since
+ * the user last looked. On mount and whenever the tab becomes visible again we
+ * claim pending rides from the server (atomic, so it plays once). Confetti is
+ * pure CSS: pieces are generated client-side only (after the claim), so there
+ * is no SSR/hydration mismatch.
+ */
+import { pickCelebrationMessage } from '../../shared/utils/celebrationMessage'
+
+interface Piece { style: Record<string, string>, round: boolean }
+
+// App-orange dominant, plus a handful of accents.
+const PALETTE = [
+  '#ea580c', '#ea580c', '#ea580c', '#f97316', '#f97316', '#fb923c',
+  '#facc15', '#38bdf8', '#34d399', '#f472b6', '#a78bfa',
+]
+const DISPLAY_MS = 6500
+
+const message = ref('')
+const pieces = ref<Piece[]>([])
+let hideTimer: ReturnType<typeof setTimeout> | undefined
+let busy = false
+
+function celebrate(tss: number) {
+  const rand = (min: number, max: number) => min + Math.random() * (max - min)
+  pieces.value = Array.from({ length: 90 }, () => ({
+    round: Math.random() < 0.3,
+    style: {
+      '--x': `${rand(0, 100).toFixed(1)}vw`,
+      '--drift': `${rand(-12, 12).toFixed(1)}vw`,
+      '--spin': `${Math.round(rand(360, 1080))}deg`,
+      '--dur': `${rand(2.8, 5).toFixed(2)}s`,
+      '--delay': `${rand(0, 1.6).toFixed(2)}s`,
+      '--w': `${Math.round(rand(6, 12))}px`,
+      '--h': `${Math.round(rand(8, 16))}px`,
+      '--c': PALETTE[Math.floor(Math.random() * PALETTE.length)]!,
+    },
+  }))
+  message.value = pickCelebrationMessage(tss)
+  clearTimeout(hideTimer)
+  hideTimer = setTimeout(() => {
+    message.value = ''
+    pieces.value = []
+  }, DISPLAY_MS)
+}
+
+async function check() {
+  // Don't claim while hidden: the display timer would expire unseen.
+  if (busy || message.value || document.visibilityState !== 'visible') return
+  busy = true
+  try {
+    const { workouts } = await $fetch<{ workouts: { id: number, name: string, tss: number }[] }>(
+      '/api/workouts/celebrate',
+      { method: 'POST' },
+    )
+    if (workouts.length) {
+      // Several rides landed while away: celebrate the biggest effort.
+      celebrate(Math.max(...workouts.map(w => w.tss)))
+    }
+  }
+  catch { /* purely decorative — never surface errors */ }
+  finally { busy = false }
+}
+
+function onVisible() {
+  if (document.visibilityState === 'visible') check()
+}
+
+onMounted(() => {
+  check()
+  document.addEventListener('visibilitychange', onVisible)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisible)
+  clearTimeout(hideTimer)
+})
+</script>
+
+<template>
+  <div v-if="message" class="celebration" aria-live="polite" @click="message = ''; pieces = []">
+    <span
+      v-for="(p, i) in pieces"
+      :key="i"
+      class="confetti"
+      :class="{ 'confetti-round': p.round }"
+      :style="p.style"
+      aria-hidden="true"
+    />
+    <div class="celebration-msg" role="status">
+      {{ message }}
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  pointer-events: none;
+}
+.celebration-msg {
+  pointer-events: auto;
+  position: absolute;
+  top: 18vh;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90vw, 28rem);
+  padding: 0.9rem 1.4rem;
+  border-radius: 1rem;
+  background: #fff;
+  border: 1px solid #fed7aa;
+  box-shadow: 0 10px 30px rgb(234 88 12 / 0.25);
+  color: #1c1917;
+  font-weight: 600;
+  text-align: center;
+  animation: msg-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both, msg-out 0.6s ease 5.7s forwards;
+}
+.confetti {
+  position: absolute;
+  top: -20px;
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  background: var(--c);
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fall var(--dur) linear var(--delay) forwards;
+}
+.confetti-round {
+  border-radius: 50%;
+  height: var(--w);
+}
+@keyframes confetti-fall {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--drift), 110vh, 0) rotate(var(--spin)); }
+}
+@keyframes msg-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-12px) scale(0.85); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+@keyframes msg-out {
+  to { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  .celebration-msg { animation: none; }
+}
+</style>
