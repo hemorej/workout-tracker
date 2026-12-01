@@ -109,6 +109,7 @@ export async function ingestFitRide(input: IngestFitRideInput): Promise<IngestFi
         fitData: fields.fitData,
         laps: fields.laps,
         stravaActivityId,
+        celebratePending: true,
       })
       .returning()
     if (!inserted) throw new Error('workout insert returned no row')

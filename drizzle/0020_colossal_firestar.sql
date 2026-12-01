@@ -1,0 +1,1 @@
+ALTER TABLE "workouts" ADD COLUMN "celebrate_pending" boolean DEFAULT false NOT NULL;

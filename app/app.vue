@@ -4,6 +4,8 @@
 useHead({
   titleTemplate: (titleChunk) => titleChunk ? `Sprocket — ${titleChunk}` : 'Sprocket',
 })
+
+const { loggedIn } = useUserSession()
 </script>
 
 <template>
@@ -16,6 +18,9 @@ useHead({
     <!-- Safari 26+ browser bar tint (see .safari-tint below) -->
     <div class="safari-tint" aria-hidden="true" />
     <NuxtPage />
+    <ClientOnly>
+      <WorkoutCelebration v-if="loggedIn" />
+    </ClientOnly>
   </UApp>
 </template>
 
