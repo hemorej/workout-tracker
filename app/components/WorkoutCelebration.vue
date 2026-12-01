@@ -46,7 +46,8 @@ function celebrate(tss: number) {
 }
 
 async function check() {
-  if (busy || message.value) return
+  // Don't claim while hidden: the display timer would expire unseen.
+  if (busy || message.value || document.visibilityState !== 'visible') return
   busy = true
   try {
     const { workouts } = await $fetch<{ workouts: { id: number, name: string, tss: number }[] }>(
