@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd user agent for daemons/cmd/zwift-ride-uploader. Starts at login, restarts on crash.
+
+  Install:
+    1. Build: (cd daemons && GOBIN="$HOME/.local/bin" go install ./cmd/zwift-ride-uploader)
+    2. Copy to ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-ride-uploader.plist,
+       put the real token in, and chmod 600 it.
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-ride-uploader.plist
+
+  After rebuilding: launchctl kickstart -k gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-ride-uploader
+  After editing this file: launchctl bootout, then bootstrap again.
+
+  NOTIFY_CMD is called on failures as: <cmd> "<job>" <exit code> <log file>.
+  Delete that key to turn notifications off.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ca.jerome-arfouche.sprocket-zwift-ride-uploader</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/jerome/.local/bin/zwift-ride-uploader</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>SPROCKET_URL</key>
+    <string>https://sprocket.jerome-arfouche.ca</string>
+    <key>ZWIFT_ACTIVITY_TOKEN</key>
+    <string>REPLACE_WITH_openssl_rand_hex_32</string>
+    <key>NOTIFY_CMD</key>
+    <string>/Users/jerome/Code/util/notify_fail.sh</string>
+    <key>LOG_FILE</key>
+    <string>/Users/jerome/Library/Logs/sprocket-zwift-ride-uploader.log</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+
+  <key>StandardOutPath</key>
+  <string>/Users/jerome/Library/Logs/sprocket-zwift-ride-uploader.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/jerome/Library/Logs/sprocket-zwift-ride-uploader.log</string>
+</dict>
+</plist>
