@@ -453,7 +453,7 @@ async function onFitFileSelected(event: Event) {
       openEditModalFromRefresh(prefillFromParsedFit(activity, parsed))
     }
     else {
-      pendingPrefill.value = prefillFromParsedFit(activity, parsed)
+      pendingPrefill.value = { ...prefillFromParsedFit(activity, parsed), manualFit: true }
       showActivityPicker.value = false
       showAddWorkout.value = true
     }
