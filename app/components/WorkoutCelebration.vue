@@ -4,8 +4,10 @@
  * the user last looked. On mount and whenever the tab becomes visible again we
  * claim pending rides from the server (atomic, so it plays once). Confetti is
  * pure CSS: pieces are generated client-side only (after the claim), so there
- * is no SSR/hydration mismatch.
+ * is no SSR/hydration mismatch. The training days are then refreshed so the
+ * new ride's card shows without a reload.
  */
+import { useTrainingStore } from '~/stores/training'
 import { pickCelebrationMessage } from '../../shared/utils/celebrationMessage'
 
 interface Piece { style: Record<string, string>, round: boolean }
@@ -17,6 +19,7 @@ const PALETTE = [
 ]
 const DISPLAY_MS = 6500
 
+const training = useTrainingStore()
 const message = ref('')
 const pieces = ref<Piece[]>([])
 let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -50,13 +53,15 @@ async function check() {
   if (busy || message.value || document.visibilityState !== 'visible') return
   busy = true
   try {
-    const { workouts } = await $fetch<{ workouts: { id: number, name: string, tss: number }[] }>(
+    const { workouts } = await $fetch<{ workouts: { id: number, date: string, name: string, tss: number }[] }>(
       '/api/workouts/celebrate',
       { method: 'POST' },
     )
     if (workouts.length) {
       // Several rides landed while away: celebrate the biggest effort.
       celebrate(Math.max(...workouts.map(w => w.tss)))
+      // The loaded days predate the upload: re-fetch from the earliest new ride.
+      await training.refreshFrom(workouts.map(w => w.date).sort()[0]!)
     }
   }
   catch { /* purely decorative — never surface errors */ }

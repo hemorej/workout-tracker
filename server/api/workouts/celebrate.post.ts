@@ -6,7 +6,7 @@
  * them. A single UPDATE … RETURNING means two tabs/devices can't both get the
  * same ride, so the celebration plays exactly once.
  *
- * Returns 200 { workouts: [{ id, name, tss }] } (empty when nothing is pending).
+ * Returns 200 { workouts: [{ id, date, name, tss }] } (empty when nothing is pending).
  */
 
 import { and, eq } from 'drizzle-orm'
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
     .update(workouts)
     .set({ celebratePending: false })
     .where(and(eq(workouts.userId, user.id), eq(workouts.celebratePending, true)))
-    .returning({ id: workouts.id, name: workouts.name, tss: workouts.tss })
+    .returning({ id: workouts.id, date: workouts.date, name: workouts.name, tss: workouts.tss })
 
   if (claimed.length > 0) {
     getLogger('workouts').info('workouts.celebration_claimed', {
