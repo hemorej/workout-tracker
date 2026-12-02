@@ -114,12 +114,12 @@ export default defineNuxtConfig({
 
         // Shared secret authenticating POST /api/zwift/sync and
         // GET /api/zwift/sync/manifest — the local Zwift-folder sync daemon
-        // (scripts/zwift-sync.ts) sends it as a Bearer token. Unset ⇒ both
+        // (daemons/cmd/zwift-workout-mirror) sends it as a Bearer token. Unset ⇒ both
         // endpoints always 401. Generate with: openssl rand -hex 32
         zwiftSyncToken: process.env.NUXT_ZWIFT_SYNC_TOKEN,
 
         // Shared secret authenticating POST /api/zwift/activity — the local
-        // Zwift-activities daemon (scripts/zwift-activities.ts) uploads finished
+        // Zwift-activities daemon (daemons/cmd/zwift-ride-uploader) uploads finished
         // rides with it as a Bearer token. Separate from the workout-library
         // token because this one can create workouts. Unset ⇒ always 401.
         zwiftActivityToken: process.env.NUXT_ZWIFT_ACTIVITY_TOKEN,

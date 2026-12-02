@@ -2,7 +2,7 @@
  * Zwift `.zwo` workout files: parse, serialize, estimate duration/TSS.
  *
  * Shared by the server (sync endpoint), the Workout Builder (client) and the
- * local sync daemon / CLI scripts. Keep this file dependency-free and limited
+ * CLI scripts. Keep this file dependency-free and limited
  * to erasable TypeScript (no enums, no parameter properties, no imports) so
  * Node can run it directly under `--experimental-strip-types`.
  *

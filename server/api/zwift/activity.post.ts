@@ -2,7 +2,7 @@
  * POST /api/zwift/activity  —  PUBLIC (no session), Bearer-token authed
  *
  * Receives one finished Zwift activity from the local daemon
- * (scripts/zwift-activities.ts): the raw FIT bytes as the body
+ * (daemons/cmd/zwift-ride-uploader): the raw FIT bytes as the body
  * (`application/octet-stream`) plus `X-Ride-Date: YYYY-MM-DD`, the ride's
  * LOCAL day (taken from Zwift's local-time filename — the FIT itself has only
  * UTC timestamps and no offset, so it can't say which local day it was).

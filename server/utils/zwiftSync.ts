@@ -1,5 +1,5 @@
 /**
- * Server side of the Zwift workout-folder sync (see scripts/zwift-sync.ts for
+ * Server side of the Zwift workout-folder sync (see daemons/cmd/zwift-workout-mirror for
  * the daemon, shared/utils/zwo.ts for the parser).
  *
  * Both endpoints under server/api/zwift/sync* are PUBLIC (no session) and

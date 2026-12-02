@@ -18,8 +18,10 @@
         "start": "node .output/server/index.mjs",
         "reset-password": "pnpm dlx dotenv-cli -e .env -- node --experimental-strip-types scripts/reset-password.ts",
         "test": "node --experimental-strip-types --test shared/utils/zwo.test.ts shared/utils/rideMatch.test.ts shared/utils/powerBestRules.test.ts shared/utils/exactIds.test.ts",
-        "zwift-sync": "node --experimental-strip-types scripts/zwift-sync.ts",
-        "zwift-activities": "node --experimental-strip-types scripts/zwift-activities.ts"
+        "zwift-workout-mirror": "go -C daemons run ./cmd/zwift-workout-mirror",
+        "zwift-ride-uploader": "go -C daemons run ./cmd/zwift-ride-uploader",
+        "daemons:install": "GOBIN=\"$HOME/.local/bin\" go -C daemons install ./cmd/...",
+        "daemons:test": "go -C daemons test ./..."
     },
     "devDependencies": {
         "@adonisjs/hash": "^10.1.1",
