@@ -94,3 +94,10 @@ Desktop.ini
 *.tar.gz
 *.tgz
 CLAUDE.md
+
+# ── Go daemons ───────────────────────────────────────────────────────────────
+# Binaries from a bare `go build ./cmd/<name>` (installs go to ~/.local/bin)
+/daemons/zwift-workout-mirror
+/daemons/zwift-ride-uploader
+*.test
+*.out

@@ -99,12 +99,11 @@ sprocket/
 │   └── utils/                  ← zwo, rideMatch, powerBestRules, exactIds (+ tests), dates
 ├── scripts/
 │   ├── reset-password.ts       ← CLI utility to reset a user's password (AdonisJS Scrypt)
-│   ├── zwift-sync.ts           ← Local daemon: Zwift Workouts folder → server (launchd agent in infra/)
-│   ├── zwift-activities.ts     ← Local daemon: Zwift Activities folder → server, logs finished rides (launchd agent in infra/)
 │   ├── backfill-*.ts, gen-*-sql.ts ← One-off historical backfills / recovery SQL generators, kept for reference
 │   ├── fix-segment-effort-ids.ts ← One-off cleanup of segment-effort ids stored with lost precision
 │   └── check-new-publishers.mjs ← CI supply-chain check for newly published dependency versions
-├── infra/                      ← Forge deploy script, nginx/supervisor/psql configs, zwift-sync / zwift-activities launchd plists
+├── daemons/                    ← Go: Mac-side Zwift daemons (see Local Zwift daemons)
+├── infra/                      ← Forge deploy script, nginx/supervisor/psql configs, zwift-workout-mirror / zwift-ride-uploader launchd plists
 ├── drizzle/                    ← Auto-generated migration SQL files
 ├── drizzle.config.ts
 ├── nuxt.config.ts
@@ -461,18 +460,48 @@ Besides the on-demand lookup, the app receives Wahoo's workout-summary webhook a
 
 ## Local Zwift daemons
 
-Two small Node scripts run on the Mac that runs Zwift and push to the server. Both are one-way (disk → server), authenticate with their own shared secret, and are meant to run at login as launchd agents.
+Two small Go programs run on the Mac that runs Zwift and push to the server. Both are one-way (disk → server), authenticate with their own shared secret, and are meant to run at login as launchd agents.
 
 | Daemon | Watches | Sends to | Purpose |
 |---|---|---|---|
-| `pnpm zwift-sync` | `~/Documents/Zwift/Workouts` (`*.zwo`) | `POST /api/zwift/sync` | Mirrors your custom workouts so the builder's library panel can preview/tweak them |
-| `pnpm zwift-activities` | `~/Documents/Zwift/Activities` (`YYYY-MM-DD-HH-MM-SS.fit`) | `POST /api/zwift/activity` | Logs each finished Zwift ride automatically |
+| `pnpm zwift-workout-mirror` | `~/Documents/Zwift/Workouts` (`*.zwo`) | `POST /api/zwift/sync` | Mirrors your custom workouts so the builder's library panel can preview/tweak them |
+| `pnpm zwift-ride-uploader` | `~/Documents/Zwift/Activities` (`YYYY-MM-DD-HH-MM-SS.fit`) | `POST /api/zwift/activity` | Logs each finished Zwift ride automatically |
 
-### Workout library sync (`zwift-sync`)
+### How the Go daemons are structured
 
-The folder is the source of truth. The daemon watches it (debounced), does a full reconcile at startup and every 10 minutes (file events are lossy), and refuses to send deletes if the local scan is empty or would remove over half the mirror. Edits made in the builder are saved as server-side drafts and reach the real file only when you download the `.zwo` and save it back into the folder. Details: CLAUDE.md → "Zwift workout library sync".
+```
+daemons/
+├── go.mod, go.sum              ← own Go module; one dependency (golang.org/x/text)
+├── internal/daemon/            ← shared: logging, env config, User-Agent, cancellable sleep, failure notifier
+└── cmd/
+    ├── zwift-workout-mirror/   ← main.go + tests
+    └── zwift-ride-uploader/    ← main.go + tests
+```
 
-### Activity upload (`zwift-activities`)
+Each `cmd/` folder builds one static binary. Both follow the same shape:
+
+1. **Config** comes from environment variables and flags.
+2. **Startup** runs a full reconcile.
+3. **Main loop** is a single goroutine `select`ing on a 2 s poll, the periodic reconcile ticker and SIGINT/SIGTERM. Work never overlaps, so there are no locks.
+4. **Polling** compares file size and mtime between snapshots (no file-watching library). The mirror waits for one quiet poll; the uploader waits 5 s, then checks the size is stable.
+5. **Requests** retry network errors and 5xx with backoff; 4xx are not retried. They send `User-Agent: sprocket-daemon` because nginx drops Go's default one.
+6. **Failures** are logged and passed to `NOTIFY_CMD` (once per distinct message until a reconcile succeeds).
+
+The mirror's path rules (`syncPath`) and size cap mirror `shared/utils/zwo.ts`: change them together.
+
+```bash
+pnpm daemons:test      # go test
+pnpm daemons:install   # build into ~/.local/bin
+launchctl kickstart -k gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-workout-mirror   # restart onto the new build
+```
+
+Installing does not restart a running agent; kickstart each one you rebuilt. Dependabot watches the module weekly, and `.github/workflows/daemons.yml` verifies modules, vets, tests and builds it on PRs; `daemons-audit.yml` runs `govulncheck` on PRs and weekly.
+
+### Workout library sync (`zwift-workout-mirror`)
+
+The folder is the source of truth. The daemon polls it every 2 s, does a full reconcile at startup and every 10 minutes (to catch anything missed), and refuses to send deletes if the local scan is empty or would remove over half the mirror. Edits made in the builder are saved as server-side drafts and reach the real file only when you download the `.zwo` and save it back into the folder. Details: CLAUDE.md → "Zwift workout library sync".
+
+### Activity upload (`zwift-ride-uploader`)
 
 When Zwift finishes writing a ride's FIT file the daemon uploads it once; the server parses it and upserts that day's workout row (FIT-derived fields refresh; a manual name/notes/RPE/FTP are kept). Worth knowing:
 
@@ -506,20 +535,20 @@ The activity upload needs `client_max_body_size 8m` (already in `infra/nginx.con
 ### 2. Local prerequisites
 
 ```bash
-pnpm install
-which node && node -v     # needs Node >= 22.6 (--experimental-strip-types); use this absolute path below
+brew install go
+pnpm daemons:install      # builds both binaries into ~/.local/bin
 mkdir -p ~/Library/Logs
 ```
 
-launchd has no shell `PATH`, so the plist needs the **absolute** node path. With nvm that path contains the version (`~/.nvm/versions/node/vXX/bin/node`) — update the plist after upgrading node.
+Failure notifications call `NOTIFY_CMD "<job>" <exit code> <log file>`. The plists point it at `~/Code/util/notify_fail.sh` (outside this repo); change or delete that key as needed.
 
 ### 3. Try each daemon by hand first
 
 ```bash
 export SPROCKET_URL=https://sprocket.jerome-arfouche.ca
 
-ZWIFT_SYNC_TOKEN=<token A> pnpm zwift-sync --dry-run
-ZWIFT_ACTIVITY_TOKEN=<token B> pnpm zwift-activities --dry-run
+ZWIFT_SYNC_TOKEN=<token A> pnpm zwift-workout-mirror --dry-run
+ZWIFT_ACTIVITY_TOKEN=<token B> pnpm zwift-ride-uploader --dry-run
 ```
 
 `--dry-run` logs what would be sent and sends nothing.
@@ -529,7 +558,7 @@ ZWIFT_ACTIVITY_TOKEN=<token B> pnpm zwift-activities --dry-run
 If your Activities folder already holds rides you don't want re-matched, mark everything as seen **before** the first real run. This uploads nothing:
 
 ```bash
-ZWIFT_ACTIVITY_TOKEN=<token B> pnpm zwift-activities --baseline
+ZWIFT_ACTIVITY_TOKEN=<token B> pnpm zwift-ride-uploader --baseline
 ```
 
 Only rides finished from now on will be uploaded.
@@ -538,21 +567,20 @@ Only rides finished from now on will be uploaded.
 
 ```bash
 # Workout library sync
-cp infra/zwift-sync.plist.example \
-   ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-sync.plist
-chmod 600 ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-sync.plist
+cp infra/zwift-workout-mirror.plist.example \
+   ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-workout-mirror.plist
+chmod 600 ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-workout-mirror.plist
 
 # Activity upload
-cp infra/zwift-activities.plist.example \
-   ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-activities.plist
-chmod 600 ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-activities.plist
+cp infra/zwift-ride-uploader.plist.example \
+   ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-ride-uploader.plist
+chmod 600 ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-ride-uploader.plist
 ```
 
 Edit each copied plist (they hold a secret — hence `chmod 600`):
 
-- the node path (`ProgramArguments[0]`) → your `which node`
-- the repo path in `ProgramArguments` if it isn't `/Users/jerome/Code/sprocket`
 - the token (`ZWIFT_SYNC_TOKEN` / `ZWIFT_ACTIVITY_TOKEN`) → must equal the server's value
+- the paths under `/Users/jerome` (binary, log file, `NOTIFY_CMD`) if yours differ
 - optionally `SPROCKET_URL`, and the watched folder (`ZWIFT_WORKOUTS_DIR` / `ZWIFT_ACTIVITIES_DIR`)
 
 Validate and load:
@@ -560,15 +588,15 @@ Validate and load:
 ```bash
 plutil -lint ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-*.plist
 
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-sync.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-activities.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-workout-mirror.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-ride-uploader.plist
 
-tail -f ~/Library/Logs/sprocket-zwift-sync.log ~/Library/Logs/sprocket-zwift-activities.log
+tail -f ~/Library/Logs/sprocket-zwift-workout-mirror.log ~/Library/Logs/sprocket-zwift-ride-uploader.log
 ```
 
 You should see `watching … → https://…` and then `in sync` / `nothing new`. Both agents start at login and restart on crash (30 s throttle).
 
-macOS may prompt to let the node binary read `~/Documents`; if a daemon logs `EPERM`, allow it under System Settings → Privacy & Security → Files and Folders.
+macOS may prompt to let the daemon binary read `~/Documents`; if a daemon logs `EPERM`, allow it under System Settings → Privacy & Security → Files and Folders.
 
 ### 6. Verify end to end
 
@@ -584,36 +612,36 @@ Finish a ride (or drop a `.fit` in the folder and wait ~10 s). The activities lo
 
 ## Daemon operations cheat sheet
 
-Practical commands to keep handy. Examples use the activities daemon; for the workout-library one, swap `sprocket-zwift-activities` for `sprocket-zwift-sync`.
+Practical commands to keep handy. Examples use the activities daemon; for the workout-library one, swap `sprocket-zwift-ride-uploader` for `sprocket-zwift-workout-mirror`.
 
 **Status and logs**
 
 ```bash
 launchctl list | grep sprocket                                   # PID + last exit status (0 = fine)
-launchctl print gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-activities | head -30
-tail -f  ~/Library/Logs/sprocket-zwift-activities.log
-tail -200 ~/Library/Logs/sprocket-zwift-sync.log
+launchctl print gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-ride-uploader | head -30
+tail -f  ~/Library/Logs/sprocket-zwift-ride-uploader.log
+tail -200 ~/Library/Logs/sprocket-zwift-workout-mirror.log
 ```
 
 **Is it healthy?** Read the three columns of `launchctl list | grep sprocket` (PID, last exit status, label):
 
 - PID number + status `0` → running.
-- PID `-` + non-zero status → crash-looping. `78` (`EX_CONFIG`) means launchd couldn't even start the program — a bad node/script path in the plist (a stray leading space in a `<string>` is enough) — so the **log stays empty**; `127`/`126` is a bad node path; `1` is a script error (read the log).
+- PID `-` + non-zero status → crash-looping. `78` (`EX_CONFIG`) means launchd couldn't even start the program — a bad binary path in the plist (a stray leading space in a `<string>` is enough) — so the **log stays empty**; `127`/`126` is a bad binary path; `1` is a daemon error (read the log).
 - Check what launchd thinks: `launchctl print gui/$(id -u)/<label> | grep -E "state|last exit|program"`. `state = spawn scheduled` with a non-zero exit code means it is failing to start.
 - Rule of thumb: a healthy daemon always logs `watching …` and `reconcile (startup)…` within a second of starting. An empty log file means it never ran.
 
 **Reload after editing a plist or rotating a token**
 
 ```bash
-launchctl bootout   gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-activities
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-activities.plist
+launchctl bootout   gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-ride-uploader
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.jerome-arfouche.sprocket-zwift-ride-uploader.plist
 ```
 
 **Restart or stop without unloading the plist**
 
 ```bash
-launchctl kickstart -k gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-activities   # kill + restart now
-launchctl bootout   gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-activities      # stop (until next bootstrap/login)
+launchctl kickstart -k gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-ride-uploader   # kill + restart now
+launchctl bootout   gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-ride-uploader      # stop (until next bootstrap/login)
 ```
 
 **Rotate a token** — update the server `.env` and restart the app, update the plist, then bootout/bootstrap as above. A leaked sync token only reaches the mirror tables; the activity token can create workouts, so rotate that one promptly if it leaks.
@@ -621,15 +649,15 @@ launchctl bootout   gui/$(id -u)/ca.jerome-arfouche.sprocket-zwift-activities   
 **Run a daemon manually (stop the agent first, or you'll have two)**
 
 ```bash
-pnpm zwift-sync --once                 # one reconcile, then exit
-pnpm zwift-sync --dry-run              # show what would be sent
-pnpm zwift-sync --force-deletes        # allow deleting >50% of the mirror (after a deliberate cleanup)
-pnpm zwift-activities --once           # upload anything new, then exit
-pnpm zwift-activities --dry-run        # show what would be uploaded
-pnpm zwift-activities --baseline       # mark every existing file as seen, upload nothing
+pnpm zwift-workout-mirror --once                 # one reconcile, then exit
+pnpm zwift-workout-mirror --dry-run              # show what would be sent
+pnpm zwift-workout-mirror --force-deletes        # allow deleting >50% of the mirror (after a deliberate cleanup)
+pnpm zwift-ride-uploader --once           # upload anything new, then exit
+pnpm zwift-ride-uploader --dry-run        # show what would be uploaded
+pnpm zwift-ride-uploader --baseline       # mark every existing file as seen, upload nothing
 ```
 
-Both read `SPROCKET_URL` and their token from the environment, e.g. `SPROCKET_URL=… ZWIFT_ACTIVITY_TOKEN=… pnpm zwift-activities --once`.
+Both read `SPROCKET_URL` and their token from the environment, e.g. `SPROCKET_URL=… ZWIFT_ACTIVITY_TOKEN=… pnpm zwift-ride-uploader --once`.
 
 **Inspect and edit the activity state**
 
@@ -670,9 +698,9 @@ curl -i $URL/api/zwift/sync/manifest -H "Authorization: Bearer $ZWIFT_SYNC_TOKEN
 | Log: `not readable/settled yet` | Zwift is still writing the file; it's retried on the next scan |
 | Ride titled "Zwift ride" or the planned name | Strava hadn't received the ride within the retry window. Rename it in the app (a re-upload won't change it) |
 | Ride logged on the wrong day | Check the filename's date — the daemon uses it as the local day |
-| Nothing happens after a ride | `launchctl list \| grep sprocket` (running?), check the log, then `pnpm zwift-activities --once --dry-run` |
-| `EPERM` reading the folder | Grant node access to Documents (System Settings → Privacy & Security → Files and Folders) |
-| Daemon won't start, exit status 78/126/127 | Bad node path or repo path in the plist; `plutil -lint` it |
+| Nothing happens after a ride | `launchctl list \| grep sprocket` (running?), check the log, then `pnpm zwift-ride-uploader --once --dry-run` |
+| `EPERM` reading the folder | Grant the daemon binary access to Documents (System Settings → Privacy & Security → Files and Folders) |
+| Daemon won't start, exit status 78/126/127 | Bad binary path in the plist (did you run `pnpm daemons:install`?); `plutil -lint` it |
 | `REFUSING n delete(s)` (sync) | Safety stop: folder empty/unmounted or would drop >50% of the mirror. Fix the folder, or `--force-deletes` if intended |
 
 **Server-side checks**
@@ -706,9 +734,11 @@ pnpm dev             # Start dev server with hot reload (also starts PostgreSQL 
 pnpm stop            # Stop the brew PostgreSQL service
 pnpm build           # Build for production
 pnpm start           # Run the production build (.output/server/index.mjs)
+pnpm daemons:test    # Go daemon tests
+pnpm daemons:install # Build the Go daemons into ~/.local/bin
 pnpm test            # Unit tests: .zwo parser, ride matching, PR rule, exact ids (node:test, no test dependency)
-pnpm zwift-sync      # Local Zwift workouts-folder sync daemon (--once, --dry-run, --force-deletes)
-pnpm zwift-activities # Local Zwift activities-folder upload daemon (--once, --dry-run, --baseline)
+pnpm zwift-workout-mirror # Run the workout mirror from source (--once, --dry-run, --force-deletes)
+pnpm zwift-ride-uploader  # Run the ride uploader from source (--once, --dry-run, --baseline)
 
 pnpm db:generate     # Generate migration files after schema changes
 pnpm db:migrate      # Apply pending migrations

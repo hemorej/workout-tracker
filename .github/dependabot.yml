@@ -12,3 +12,17 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # Mac-side Zwift daemons
+  - package-ecosystem: "gomod"
+    directory: "/daemons"
+    schedule:
+      interval: "weekly"
+    # Same idea as minimumReleaseAge in pnpm-workspace.yaml
+    cooldown:
+      default-days: 3
+    groups:
+      go-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"

@@ -579,7 +579,7 @@ export const segmentEfforts = pgTable(
 // zwift_workouts / zwift_workout_drafts
 //
 // Server-side mirror of the user's local Zwift `.zwo` workout folder, pushed
-// by the local sync daemon (scripts/zwift-sync.ts) through the secret-authed
+// by the local sync daemon (daemons/cmd/zwift-workout-mirror) through the secret-authed
 // POST /api/zwift/sync. The local folder is the single source of truth:
 // `zwift_workouts` is written ONLY by that sync. Edits made in the web UI go
 // to `zwift_workout_drafts` and reach the real file only by the user

@@ -2,7 +2,7 @@
  * POST /api/zwift/sync  —  PUBLIC (no session), secret-authed
  *
  * Receives batches of changed/removed `.zwo` files from the local sync daemon
- * (scripts/zwift-sync.ts). The local Zwift folder is the source of truth, so
+ * (daemons/cmd/zwift-workout-mirror). The local Zwift folder is the source of truth, so
  * this is a one-way mirror: upsert by path, soft-delete on removal.
  *
  * Auth (first thing, before the body is read): `Authorization: Bearer
