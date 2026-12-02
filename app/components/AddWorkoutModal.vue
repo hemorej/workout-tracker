@@ -35,6 +35,8 @@ export interface WorkoutPrefill {
   ftpWatts?: number | null
   fitData?: WorkoutFitData | null
   laps?: WorkoutLap[] | null
+  /** The values came from a FIT file the user uploaded, so saving a new workout celebrates. */
+  manualFit?: boolean
 }
 
 const props = defineProps<{
@@ -90,6 +92,9 @@ const powerCurve = ref<PowerBestEntry[] | null>(props.prefill?.powerCurve ?? nul
 const fitData = ref<WorkoutFitData | null>(props.prefill?.fitData ?? null)
 const laps = ref<WorkoutLap[] | null>(props.prefill?.laps ?? null)
 
+const manualFit = ref(props.prefill?.manualFit ?? false)
+const celebrationTss = useCelebrationTss()
+
 function addPowerBestRow() {
   // Find the first duration not yet used
   const usedDurations = new Set(powerBestRows.value.map((r) => r.duration))
@@ -129,6 +134,7 @@ function reset() {
   fitData.value = null
   laps.value = null
   uploadError.value = null
+  manualFit.value = false
 }
 
 defineExpose({ reset })
@@ -177,6 +183,7 @@ async function onFitFileSelected(event: Event) {
     powerCurve.value = parsed.powerCurve
     fitData.value = parsed.fitData
     laps.value = parsed.laps
+    manualFit.value = true
     if (powerBestRows.value.length > 0) optionalExpanded.value = true
 
     toast.add({
@@ -254,6 +261,7 @@ async function handleSubmit() {
     else {
       await training.addWorkout(payload)
       toast.add({ title: 'Workout logged!', color: 'success' })
+      if (manualFit.value) celebrationTss.value = payload.tss
     }
     emit('saved')
   }

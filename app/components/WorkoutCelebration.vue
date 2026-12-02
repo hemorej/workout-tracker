@@ -5,7 +5,8 @@
  * claim pending rides from the server (atomic, so it plays once). Confetti is
  * pure CSS: pieces are generated client-side only (after the claim), so there
  * is no SSR/hydration mismatch. The training days are then refreshed so the
- * new ride's card shows without a reload.
+ * new ride's card shows without a reload. Saving a new workout from a manually
+ * uploaded FIT file plays it too, via useCelebrationTss().
  */
 import { useTrainingStore } from '~/stores/training'
 import { pickCelebrationMessage } from '../../shared/utils/celebrationMessage'
@@ -67,6 +68,13 @@ async function check() {
   catch { /* purely decorative — never surface errors */ }
   finally { busy = false }
 }
+
+const requestedTss = useCelebrationTss()
+watch(requestedTss, (tss) => {
+  if (tss === null) return
+  celebrate(tss)
+  requestedTss.value = null
+})
 
 function onVisible() {
   if (document.visibilityState === 'visible') check()
