@@ -47,5 +47,8 @@
         "vue-tsc": "^3.3.14",
         "zod": "^4.6.7",
         "zwift-data": "^2.1.2"
+    },
+    "dependencies": {
+        "@sentry/nuxt": "^11.21.0"
     }
 }
