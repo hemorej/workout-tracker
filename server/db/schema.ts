@@ -7,7 +7,6 @@
  *   - power_bests           — per-workout "best effort" durations (see server/utils/powerBests.ts)
  *   - planned_workouts      — one planned session per user per day (Training tab)
  *   - power_curve           — a ride's full power curve (all 14 durations); source for History
- *   - wahoo_power_bests     — LEGACY power-curve bests auto-detected from Wahoo rides (read-only now)
  *   - wahoo_tokens          — the single rotating Wahoo OAuth refresh token
  *   - tracked_segments / segment_efforts — starred Strava segments and the athlete's efforts
  *   - zwift_workouts / zwift_workout_drafts — mirror of the local Zwift .zwo folder + web drafts
@@ -363,62 +362,6 @@ export const plannedWorkouts = pgTable(
 )
 
 // ---------------------------------------------------------------------------
-// wahoo_power_bests
-//
-// Best rolling-average watts per duration, derived from Wahoo activity FIT
-// files (parsed by server/utils/fit.ts). Distinct from `power_bests` above,
-// which holds the per-workout best efforts saved with a *logged* workout —
-// this table records whatever the raw power data showed for any ride seen via
-// the Wahoo API (previewed through the "Mark completed" picker, or delivered
-// by the webhook), regardless of whether the user logged it. Single-user:
-// rows aren't keyed by user.
-//
-// Formerly `strava_power_bests`, populated by a nightly script against
-// Strava's power streams — renamed when the data source moved to Wahoo's
-// FIT files (see CLAUDE.md). Existing rows were preserved across the rename.
-//
-// Only rows still relevant to either the all-time top 3 or the trailing
-// 8-week window are retained — each write prunes everything else, so
-// "all-time best" and "8-week best" are always plain queries against this
-// table rather than separately maintained values.
-// ---------------------------------------------------------------------------
-
-export const wahooPowerBests = pgTable(
-  'wahoo_power_bests',
-  {
-    id: serial('id').primaryKey(),
-
-    /** Wahoo workout ID */
-    activityId: bigint('activity_id', { mode: 'number' }).notNull(),
-
-    duration: text('duration').notNull(),
-
-    /** Best rolling-average power for this duration within the activity */
-    watts: integer('watts').notNull(),
-
-    /** The activity's date — what the 8-week rolling window filters on */
-    achievedAt: date('achieved_at').notNull(),
-
-    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [
-    uniqueIndex('wahoo_power_bests_activity_id_duration_idx').on(table.activityId, table.duration),
-
-    /** Backs both the all-time top-3 query and the prune step's ranking */
-    index('wahoo_power_bests_duration_watts_idx').on(table.duration, table.watts),
-
-    /** Backs the 8-week rolling-window query */
-    index('wahoo_power_bests_duration_achieved_at_idx').on(table.duration, table.achievedAt),
-
-    check('wahoo_pb_watts_positive', sql`${table.watts} > 0`),
-    check(
-      'wahoo_pb_duration_valid',
-      sql`${table.duration} IN (${sql.raw(POWER_BEST_DURATIONS.map((d) => `'${d}'`).join(', '))})`,
-    ),
-  ],
-)
-
-// ---------------------------------------------------------------------------
 // wahoo_tokens
 //
 // Single-row table holding the current Wahoo OAuth refresh token. Wahoo
@@ -733,7 +676,6 @@ export type Workout = typeof workouts.$inferSelect
 export type PlannedWorkout = typeof plannedWorkouts.$inferSelect
 export type PowerBest = typeof powerBests.$inferSelect
 export type PowerCurvePoint = typeof powerCurve.$inferSelect
-export type WahooPowerBest = typeof wahooPowerBests.$inferSelect
 export type WahooToken = typeof wahooTokens.$inferSelect
 export type TrackedSegment = typeof trackedSegments.$inferSelect
 export type SegmentEffort = typeof segmentEfforts.$inferSelect
@@ -746,7 +688,6 @@ export type NewWorkout = typeof workouts.$inferInsert
 export type NewPlannedWorkout = typeof plannedWorkouts.$inferInsert
 export type NewPowerBest = typeof powerBests.$inferInsert
 export type NewPowerCurvePoint = typeof powerCurve.$inferInsert
-export type NewWahooPowerBest = typeof wahooPowerBests.$inferInsert
 export type NewWahooToken = typeof wahooTokens.$inferInsert
 export type NewTrackedSegment = typeof trackedSegments.$inferInsert
 export type NewSegmentEffort = typeof segmentEfforts.$inferInsert

@@ -312,9 +312,9 @@ Starred Strava segments (un-starring sets `starred = false`, never deletes) and 
 
 Server-side mirror of the local Zwift `.zwo` folder (written only by the sync daemon; soft-deleted when a file disappears) and the web edits made to those workouts (one draft per workout, cleared when the edit is saved back into the folder). See CLAUDE.md → "Zwift workout library sync".
 
-### `wahoo_power_bests` / `wahoo_tokens`
+### `wahoo_tokens`
 
-`wahoo_power_bests` is legacy: nothing writes it any more, but History still reads it so older bests aren't lost. `wahoo_tokens` holds the single connected account's rotating OAuth refresh token — Wahoo issues a new one on every refresh, so it must be persisted rather than read from `.env` after the first exchange (see `server/utils/wahoo.ts`).
+`wahoo_tokens` holds the single connected account's rotating OAuth refresh token — Wahoo issues a new one on every refresh, so it must be persisted rather than read from `.env` after the first exchange (see `server/utils/wahoo.ts`).
 
 ---
 

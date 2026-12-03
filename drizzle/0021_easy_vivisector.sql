@@ -1,0 +1,1 @@
+DROP TABLE "wahoo_power_bests" CASCADE;

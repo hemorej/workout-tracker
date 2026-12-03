@@ -65,7 +65,7 @@ export function metricsToWorkoutFields(metrics: ParsedFitMetrics, ftpWatts: numb
  * the durations that beat the athlete's trailing-8-week (or all-time) max as
  * of `date`, so the Add Workout form only prefills genuine best efforts.
  * `excludeWorkoutId` keeps the ride's own stored rows from acting as its own
- * baseline (same-day wahoo_power_bests rows are excluded by the filter itself).
+ * baseline (same-day rides are excluded by the rule itself).
  */
 export async function withNewBestEffortsOnly(
   db: ReturnType<typeof useDB>,

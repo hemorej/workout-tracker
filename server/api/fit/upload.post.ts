@@ -7,13 +7,9 @@
  * downloads the FIT file Zwift/their trainer app saved locally and uploads
  * it here directly, same parser as the Wahoo-sourced path.
  *
- * Unlike GET /api/wahoo/by-date, this does NOT write to `wahoo_power_bests`
- * — that table specifically tracks bests auto-detected from rides seen via
- * the Wahoo API; there's no Wahoo activity id to key a row on here. The
- * parsed bests still flow into the Add Workout form as an editable prefill,
- * and get saved normally via POST /api/workouts if the user keeps them. As
- * with by-date, `powerBests` is narrowed to genuine improvements
- * (`withNewBestEffortsOnly`).
+ * Writes nothing: the parsed bests flow into the Add Workout form as an
+ * editable prefill and are saved via POST /api/workouts. As with by-date,
+ * `powerBests` is narrowed to genuine improvements (`withNewBestEffortsOnly`).
  *
  * Returns:
  *   200 { tss, powerBests, durationSeconds, distanceMeters, fitData, laps }
