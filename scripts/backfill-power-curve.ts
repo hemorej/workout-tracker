@@ -15,7 +15,7 @@
  *
  * Only workouts dated 2026-01-01 .. 2026-12-31 are considered. Idempotent:
  * re-running replaces the same rows. Rides early in the year are judged
- * against whatever earlier data exists (legacy power_bests / wahoo_power_bests
+ * against whatever earlier data exists (`power_bests`
  * rows) — with no 2025 curves, January PRs will be generous.
  *
  * Usage:
@@ -78,8 +78,7 @@ async function indexFitFiles(): Promise<Map<string, string[]>> {
 }
 
 interface PoolRow extends DatedPowerEffort {
-  /** Set for power_curve / power_bests rows; null for legacy wahoo_power_bests. */
-  workoutId: number | null
+  workoutId: number
 }
 
 async function main() {
@@ -124,15 +123,13 @@ async function main() {
 
   // ── Pass 2: baseline pool = everything the app would see, with processed
   // workouts' old curve rows replaced by the freshly parsed ones. ──────────
-  const [curveRows, prRows, legacyRows] = await Promise.all([
+  const [curveRows, prRows] = await Promise.all([
     pool.query<{ workout_id: number, duration: string, watts: number, date: string }>(
       `SELECT pc.workout_id, pc.duration, pc.watts, w.date::text AS date
        FROM power_curve pc JOIN workouts w ON w.id = pc.workout_id WHERE w.user_id = $1`, [userId]),
     pool.query<{ workout_id: number, duration: string, watts: number, date: string }>(
       `SELECT pb.workout_id, pb.duration, pb.watts, w.date::text AS date
        FROM power_bests pb JOIN workouts w ON w.id = pb.workout_id WHERE w.user_id = $1`, [userId]),
-    pool.query<{ duration: string, watts: number, date: string }>(
-      `SELECT duration, watts, achieved_at::text AS date FROM wahoo_power_bests`),
   ])
   const datesById = new Map(workouts.map((w) => [w.id, w.date]))
   const oldPrs = new Map<number, Map<string, number>>()
@@ -145,7 +142,6 @@ async function main() {
   const basePool: PoolRow[] = [
     ...curveRows.rows.filter((r) => !curves.has(r.workout_id)).map((r) => ({ workoutId: r.workout_id, duration: r.duration, watts: r.watts, date: r.date })),
     ...prRows.rows.map((r) => ({ workoutId: r.workout_id, duration: r.duration, watts: r.watts, date: r.date })),
-    ...legacyRows.rows.map((r) => ({ workoutId: null, duration: r.duration, watts: r.watts, date: r.date })),
   ]
   for (const [id, curve] of curves) {
     for (const pt of curve) basePool.push({ workoutId: id, duration: pt.duration, watts: pt.watts, date: datesById.get(id)! })
@@ -157,8 +153,8 @@ async function main() {
   for (const w of workouts) {
     const curve = curves.get(w.id)
     if (!curve) continue
-    // Other workouts' rows, plus legacy rows not dated the same day (same-ride rows).
-    const existing = basePool.filter((r) => (r.workoutId !== null ? r.workoutId !== w.id : r.date !== w.date))
+    // Other workouts' rows only.
+    const existing = basePool.filter((r) => r.workoutId !== w.id)
     const prs = findNewBestEfforts(existing, w.date, curve)
     newPrs.set(w.id, prs)
 

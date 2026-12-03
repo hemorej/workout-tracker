@@ -9,15 +9,12 @@
  *   - `power_bests`      only the durations that were PRs (strictly above the
  *                        trailing-8-week max) when the ride was logged — drives
  *                        the workout card badges.
- *   - `wahoo_power_bests` LEGACY, read-only. Kept in the pool so history from
- *                        before `power_curve` existed isn't lost; nothing
- *                        writes to it any more.
  *
  * The PR rule itself is pure and lives in shared/utils/powerBestRules.ts.
  */
 
 import { and, eq, ne } from 'drizzle-orm'
-import { powerBests, powerCurve, wahooPowerBests, workouts, POWER_BEST_DURATIONS } from '../db/schema'
+import { powerBests, powerCurve, workouts, POWER_BEST_DURATIONS } from '../db/schema'
 import { useDB } from '../db'
 import {
   findNewBestEfforts,
@@ -54,25 +51,23 @@ export function parsePowerEntries(raw: unknown, label: string): PowerEffort[] {
 
 /**
  * Every known effort for the (single) tracked athlete as a flat
- * {duration, watts, date} list: full curves + PR rows + legacy Wahoo rows.
+ * {duration, watts, date} list: full curves + PR rows.
  * Duplicates are harmless — consumers take maxima / distinct values.
  *
  * `excludeWorkoutId` drops one workout's own `power_curve`/`power_bests` rows
- * so a ride can't be its own baseline. `excludeWahooDate` ("YYYY-MM-DD") does
- * the same for legacy `wahoo_power_bests` rows achieved that day.
+ * so a ride can't be its own baseline.
  */
 export async function getPowerBestCandidates(
   db: ReturnType<typeof useDB>,
   userId: number,
   excludeWorkoutId?: number,
-  excludeWahooDate?: string,
 ): Promise<PowerBestCandidate[]> {
   const scope = () =>
     excludeWorkoutId !== undefined
       ? and(eq(workouts.userId, userId), ne(workouts.id, excludeWorkoutId))
       : eq(workouts.userId, userId)
 
-  const [curve, prs, legacy] = await Promise.all([
+  const [curve, prs] = await Promise.all([
     db
       .select({ duration: powerCurve.duration, watts: powerCurve.watts, date: workouts.date })
       .from(powerCurve)
@@ -83,21 +78,16 @@ export async function getPowerBestCandidates(
       .from(powerBests)
       .innerJoin(workouts, eq(powerBests.workoutId, workouts.id))
       .where(scope()),
-    // Not scoped by user — wahoo_power_bests is a single-user table.
-    db
-      .select({ duration: wahooPowerBests.duration, watts: wahooPowerBests.watts, date: wahooPowerBests.achievedAt })
-      .from(wahooPowerBests)
-      .where(excludeWahooDate !== undefined ? ne(wahooPowerBests.achievedAt, excludeWahooDate) : undefined),
   ])
 
-  return [...curve, ...prs, ...legacy]
+  return [...curve, ...prs]
 }
 
 /**
  * Narrows raw parsed power-curve values to the genuine PRs for a ride: those
  * strictly above the trailing-8-week max before `workoutDate` (see
  * findNewBestEfforts). The ride's own stored rows are excluded from the
- * baseline via `excludeWorkoutId`; legacy same-day Wahoo rows via the date.
+ * baseline via `excludeWorkoutId`.
  */
 export async function filterNewBestEfforts(
   db: ReturnType<typeof useDB>,
@@ -107,7 +97,7 @@ export async function filterNewBestEfforts(
   excludeWorkoutId?: number,
 ): Promise<PowerEffort[]> {
   if (candidates.length === 0) return []
-  const existing = await getPowerBestCandidates(db, userId, excludeWorkoutId, workoutDate)
+  const existing = await getPowerBestCandidates(db, userId, excludeWorkoutId)
   return findNewBestEfforts(existing, workoutDate, candidates)
 }
 

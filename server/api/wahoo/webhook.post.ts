@@ -17,7 +17,7 @@
  *      activity (falling back to the planned-workout name, then the Wahoo
  *      workout name — never a different day's ride), upsert of the `workouts`
  *      row for that (user, date) keeping any manual name/notes/rpe/ftp, power
- *      bests, and `wahoo_power_bests`.
+ *      bests.
  *
  * Only auth failure returns a non-2xx status. Everything else (nothing to do,
  * or a processing error after the file is safely on disk) returns 2xx so

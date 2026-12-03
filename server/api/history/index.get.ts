@@ -5,8 +5,7 @@
  * plus a power-bests panel (last 8 weeks vs all time) and current FTP.
  *
  * The power-bests panel ranks every known effort — each ride's FULL power
- * curve (`power_curve`), plus PR rows (`power_bests`) and legacy
- * `wahoo_power_bests` for history that predates the curve table. "Last 8
+ * curve (`power_curve`) plus PR rows (`power_bests`). "Last 8
  * Weeks" is the true rolling max over the trailing 56 days; "All Time" is the
  * top 3 DISTINCT values (ties skipped, the next-highest fills the slot).
  *
