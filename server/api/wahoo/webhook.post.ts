@@ -24,6 +24,7 @@
  * Wahoo doesn't retry-hammer; failures are logged for manual follow-up.
  */
 
+import * as Sentry from '@sentry/nuxt'
 import { useDB } from '../../db'
 import { saveFitFile } from '../../utils/fitStorage'
 import { ingestFitRide } from '../../utils/ingestFitRide'
@@ -115,6 +116,8 @@ export default defineEventHandler(async (event) => {
     return { ok: true, workoutId }
   }
   catch (err: unknown) {
+    // Answered with a 202 so Wahoo doesn't retry, so nothing else reports it.
+    Sentry.captureException(err)
     log.error('wahoo.webhook_process_failed', {
       requestId,
       workoutId: workout.id,

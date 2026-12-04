@@ -22,6 +22,7 @@
  * Returns 200 with a summary of what changed.
  */
 
+import * as Sentry from '@sentry/nuxt'
 import { eq } from 'drizzle-orm'
 import { useDB } from '../../db'
 import { trackedSegments } from '../../db/schema'
@@ -75,6 +76,7 @@ export default defineEventHandler(async (event) => {
     catch (err: unknown) {
       failures++
       const e = err as Record<string, any>
+      if ((e?.status ?? e?.response?.status) !== 429) Sentry.captureException(err)
       log.warn('segments.backfill_failed', {
         requestId,
         segmentId: s.id,

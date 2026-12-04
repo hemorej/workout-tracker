@@ -21,6 +21,7 @@
  * logged.
  */
 
+import * as Sentry from '@sentry/nuxt'
 import { and, eq } from 'drizzle-orm'
 import { useDB } from '../../db'
 import { users, trackedSegments } from '../../db/schema'
@@ -139,6 +140,8 @@ export default defineEventHandler(async (event) => {
         const status = statusOf(err)
         failures++
         failedSegments.push({ id: row.id, status, err: (err as Error)?.message })
+        // Rate limiting is expected and the next run picks the segment up.
+        if (status !== 429) Sentry.captureException(err)
         log.warn('segments.reconcile_segment_failed', {
           requestId,
           segmentId: row.id,
@@ -159,6 +162,8 @@ export default defineEventHandler(async (event) => {
     }
   }
   catch (err: unknown) {
+    // Answered with a 200, so nothing else reports it.
+    Sentry.captureException(err)
     const e = err as Record<string, any>
     log.error('segments.reconcile_failed', {
       requestId,

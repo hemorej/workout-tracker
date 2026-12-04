@@ -10,6 +10,7 @@
  * getStravaAccessToken() in ./strava.
  */
 
+import * as Sentry from '@sentry/nuxt'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
 import type { useDB } from '../db'
 import { trackedSegments, segmentEfforts, type NewSegmentEffort } from '../db/schema'
@@ -311,6 +312,8 @@ export async function syncActivitySegmentEfforts(
   }
   catch (err: unknown) {
     const e = err as Record<string, unknown>
+    const status = (e?.status ?? (e?.response as Record<string, unknown>)?.status) as number | undefined
+    if (status !== 429) Sentry.captureException(err)
     log.warn('segments.activity_sync_failed', {
       requestId,
       stravaActivityId,
