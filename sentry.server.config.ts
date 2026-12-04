@@ -9,10 +9,13 @@ if (process.env.SENTRY_DSN) {
         tracesSampleRate: 1.0,
         // Sentry collects cookies, headers, bodies and user info by default; keep it all off.
         dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
-        // Failed database queries put their values in the message ("params: ...").
+        // Failed database queries put their values in the message ("params: ..."), and failed
+        // downloads quote the URL, whose query string can carry a signature.
         beforeSend(event) {
             for (const e of event.exception?.values ?? []) {
-                e.value = e.value?.replace(/\nparams:[\s\S]*/, '\nparams: [redacted]')
+                e.value = e.value
+                    ?.replace(/\nparams:[\s\S]*/, '\nparams: [redacted]')
+                    .replace(/(https?:\/\/[^\s"?]+)\?[^\s"]*/g, '$1?[redacted]')
             }
             return event
         },
