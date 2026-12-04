@@ -14,6 +14,7 @@ import {
   flattenTextEvents,
   attachTextEvents,
   FREERIDE_IF,
+  halfwayCues,
   ZWO_LIMITS,
   type ZwoWorkout,
 } from './zwo.ts'
@@ -173,4 +174,25 @@ test('text events flatten to absolute time and re-attach to the containing block
 test('FreeRide counts toward TSS at the assumed intensity', () => {
   const free = parseOk('<workout_file><workout><FreeRide Duration="3600"/></workout></workout_file>')
   assert.equal(free.tss, Math.round(FREERIDE_IF ** 2 * 100))
+})
+
+test('cadence can be left out of the file, and FlatRoad is not added', () => {
+  const w = parseOk(SAMPLE)
+  const out = serializeZwo(w.meta, w.blocks, { cadence: false })
+  assert.doesNotMatch(out, /Cadence/)
+  assert.equal(out.match(/FlatRoad/g)?.length, 1) // only the FreeRide's own
+})
+
+test('halfway cues only on efforts over 90 s at 95% FTP or above', () => {
+  const steady = (duration: number, power: number) => ({ type: 'steady' as const, duration, power, cadence: null })
+  const cues = halfwayCues([
+    // a flat 'warmup' is still a ramp block: no cue
+    { type: 'warmup', duration: 120, powerStart: 1, powerEnd: 1, cadence: null },
+    steady(90, 1.1),
+    steady(300, 0.95),
+    steady(300, 0.94),
+    { type: 'interval', reps: 2, onDuration: 120, onPower: 1.1, onCadence: null, offDuration: 100, offPower: 0.5, offCadence: null },
+  ])
+  assert.deepEqual(cues.map(c => c.at), [360, 870, 1090])
+  assert.notEqual(cues[0]!.text, cues[1]!.text)
 })

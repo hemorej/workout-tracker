@@ -14,8 +14,8 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDB } from '../../../db'
 import { zwiftWorkouts, zwiftWorkoutDrafts } from '../../../db/schema'
-import { parseZwo, zwoCanonicalString, ZWO_LIMITS } from '../../../../shared/utils/zwo'
-import { sha256Hex } from '../../../utils/zwiftSync'
+import { parseZwo, ZWO_LIMITS } from '../../../../shared/utils/zwo'
+import { draftModelHash } from '../../../utils/zwiftSync'
 
 const Body = z.object({
   workoutId: z.number().int(),
@@ -46,7 +46,7 @@ export default defineEventHandler(async (event) => {
   const values = {
     baseHash: workout.contentHash,
     xml,
-    modelHash: sha256Hex(zwoCanonicalString(parsed.workout)),
+    modelHash: draftModelHash(xml)!,
     updatedAt: new Date(),
   }
   await db.insert(zwiftWorkoutDrafts)

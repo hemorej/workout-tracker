@@ -446,10 +446,6 @@ function blockXml(b: ZwoBlock): string {
       break
   }
 
-  // Zwift ERG-mode bug workaround: force FlatRoad="1" on steady and interval blocks only.
-  // Zwift ignores it on Warmup/Cooldown ramps, and FreeRide already set it above.
-  if (b.type === 'steady' || b.type === 'interval') open += ' FlatRoad="1"'
-
   if (!b.textEvents?.length) return `    ${open}/>\n`
   let out = `    ${open}>\n`
   for (const ev of b.textEvents) {
@@ -459,7 +455,17 @@ function blockXml(b: ZwoBlock): string {
   return `${out}    </${tagName}>\n`
 }
 
-export function serializeZwo(meta: ZwoMeta, blocks: readonly ZwoBlock[]): string {
+/** Copies of `blocks` with every cadence target cleared. */
+export function stripCadence(blocks: readonly ZwoBlock[]): ZwoBlock[] {
+  return blocks.map((b) => {
+    if (b.type === 'freeride') return b
+    if (b.type === 'interval') return { ...b, onCadence: null, offCadence: null }
+    return { ...b, cadence: null }
+  })
+}
+
+/** `cadence: false` writes the file without any cadence targets. */
+export function serializeZwo(meta: ZwoMeta, blocks: readonly ZwoBlock[], { cadence = true } = {}): string {
   let xml = '<workout_file>\n'
   xml += `  <author>${escapeXml(meta.author || DEFAULT_AUTHOR)}</author>\n`
   xml += `  <name>${escapeXml(meta.name)}</name>\n`
@@ -474,7 +480,7 @@ export function serializeZwo(meta: ZwoMeta, blocks: readonly ZwoBlock[]): string
     if (/^[A-Za-z_][\w.-]*$/.test(k)) xml += `  <${k}>${escapeXml(v)}</${k}>\n`
   }
   xml += '  <workout>\n'
-  for (const b of blocks) xml += blockXml(b)
+  for (const b of cadence ? blocks : stripCadence(blocks)) xml += blockXml(b)
   xml += '  </workout>\n</workout_file>'
   return xml
 }
@@ -627,6 +633,39 @@ export function attachTextEvents(blocks: readonly ZwoBlock[], events: readonly Z
     ;(target.textEvents ??= []).push({ attrs: { ...ev.attrs, timeoffset: String(offset), message: ev.text } })
   }
   return out
+}
+
+// ── Coach cues ───────────────────────────────────────────────────────────
+
+export const HALFWAY_MESSAGES = [
+  'You\'re halfway there!',
+  'Halfway done, keep it up!',
+  'Over the hump, stay strong!',
+  'Half in the bank, you\'ve got this!',
+  'Midway! Smooth and steady to the finish.',
+  'Downhill from here, hold that power!',
+]
+
+/**
+ * One encouraging cue at the midpoint of every steady block or interval rep
+ * longer than 90 s at 95% FTP or above, rotating through `HALFWAY_MESSAGES`.
+ * Ramps (warmup/cooldown) are skipped.
+ */
+export function halfwayCues(blocks: readonly ZwoBlock[]): ZwoTimelineEvent[] {
+  const events: ZwoTimelineEvent[] = []
+  let cursor = 0
+  for (const seg of zwoSegments(blocks)) {
+    const type = blocks[seg.blockIndex]!.type
+    if ((type === 'steady' || type === 'interval') && seg.duration > 90 && seg.powerStart >= 0.95) {
+      events.push({
+        at: cursor + Math.round(seg.duration / 2),
+        text: HALFWAY_MESSAGES[events.length % HALFWAY_MESSAGES.length]!,
+        attrs: {},
+      })
+    }
+    cursor += seg.duration
+  }
+  return events
 }
 
 // ── Canonical form ───────────────────────────────────────────────────────

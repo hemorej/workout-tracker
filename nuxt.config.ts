@@ -106,6 +106,9 @@ export default defineNuxtConfig({
         // Override at runtime with NUXT_PUBLIC_SENTRY_DSN.
         public: {
             sentry: { dsn: process.env.SENTRY_DSN },
+            // Write cadence targets into downloaded .zwo files.
+            // Override at runtime with NUXT_PUBLIC_ZWO_CADENCE.
+            zwoCadence: process.env.NUXT_PUBLIC_ZWO_CADENCE === 'true',
         },
 
         databaseUrl: process.env.DATABASE_URL,

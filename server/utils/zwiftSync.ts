@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { useDB } from '../db'
 import { zwiftWorkouts, zwiftWorkoutDrafts } from '../db/schema'
 import { secretMatches } from './wahooWebhook'
-import { normalizeZwoPath, parseZwo, zoneFromTags, zwoCanonicalString, ZWO_LIMITS } from '../../shared/utils/zwo'
+import { normalizeZwoPath, parseZwo, stripCadence, zoneFromTags, zwoCanonicalString, ZWO_LIMITS } from '../../shared/utils/zwo'
 
 const log = getLogger('zwift')
 
@@ -102,6 +102,19 @@ export interface ZwiftSyncResult {
 }
 
 const MAX_REPORTED_REJECTIONS = 20
+
+/**
+ * `modelHash` of the file a draft would download as under the *current* cadence
+ * flag, or null if it no longer parses. Derived from the stored xml (which keeps
+ * cadence) so older drafts and flag changes still compare correctly.
+ */
+export function draftModelHash(xml: string): string | null {
+  const parsed = parseZwo(xml)
+  if (!parsed.ok) return null
+  const writeCadence = String(useRuntimeConfig().public.zwoCadence) === 'true'
+  const { workout } = parsed
+  return sha256Hex(zwoCanonicalString(writeCadence ? workout : { ...workout, blocks: stripCadence(workout.blocks) }))
+}
 
 /**
  * Applies one validated batch for `userId` in a single transaction. Idempotent:
@@ -192,14 +205,12 @@ export async function applyZwiftSyncBatch(userId: number, body: ZwiftSyncBody): 
       result.upserted += 1
 
       // The user saved a web edit back into the folder: the draft now equals disk.
-      const cleared = await tx.delete(zwiftWorkoutDrafts)
-        .where(and(
-          eq(zwiftWorkoutDrafts.userId, userId),
-          eq(zwiftWorkoutDrafts.workoutId, row!.id),
-          eq(zwiftWorkoutDrafts.modelHash, modelHash),
-        ))
-        .returning({ id: zwiftWorkoutDrafts.id })
-      result.draftsCleared += cleared.length
+      const ownDraft = and(eq(zwiftWorkoutDrafts.userId, userId), eq(zwiftWorkoutDrafts.workoutId, row!.id))
+      const [draft] = await tx.select({ xml: zwiftWorkoutDrafts.xml }).from(zwiftWorkoutDrafts).where(ownDraft)
+      if (draft && draftModelHash(draft.xml) === modelHash) {
+        await tx.delete(zwiftWorkoutDrafts).where(ownDraft)
+        result.draftsCleared += 1
+      }
     }
   })
 
