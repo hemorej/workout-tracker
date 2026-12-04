@@ -609,7 +609,7 @@ export const zwiftWorkoutDrafts = pgTable(
     /** The edited document, as produced by the builder's serializer. */
     xml: text('xml').notNull(),
 
-    /** Canonical hash of `xml`, compared to zwift_workouts.modelHash. */
+    /** Download hash of `xml` at save time. Comparisons recompute it (`draftModelHash`). */
     modelHash: text('model_hash').notNull(),
 
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

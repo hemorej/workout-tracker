@@ -186,11 +186,13 @@ test('cadence can be left out of the file, and FlatRoad is not added', () => {
 test('halfway cues only on efforts over 90 s at 95% FTP or above', () => {
   const steady = (duration: number, power: number) => ({ type: 'steady' as const, duration, power, cadence: null })
   const cues = halfwayCues([
+    // a flat 'warmup' is still a ramp block: no cue
+    { type: 'warmup', duration: 120, powerStart: 1, powerEnd: 1, cadence: null },
     steady(90, 1.1),
     steady(300, 0.95),
     steady(300, 0.94),
     { type: 'interval', reps: 2, onDuration: 120, onPower: 1.1, onCadence: null, offDuration: 100, offPower: 0.5, offCadence: null },
   ])
-  assert.deepEqual(cues.map(c => c.at), [240, 750, 970])
+  assert.deepEqual(cues.map(c => c.at), [360, 870, 1090])
   assert.notEqual(cues[0]!.text, cues[1]!.text)
 })

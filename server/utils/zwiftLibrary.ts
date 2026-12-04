@@ -5,7 +5,7 @@
  * The mirror rows (`zwift_workouts`) are written only by the sync daemon; what
  * the web UI adds is `zwift_workout_drafts`. A draft is *stale* when the file
  * on disk changed after the draft was started (`baseHash` ≠ `contentHash`)
- * AND the two describe different workouts (`modelHash` differs) — if only the
+ * AND the two describe different workouts (`draftModelHash` ≠ `modelHash`) — if only the
  * bytes differ the model is the same and there is nothing to resolve.
  */
 
@@ -18,6 +18,7 @@ import {
   type ZwoTimelineEvent,
 } from '../../shared/utils/zwo'
 import type { ZwiftWorkout, ZwiftWorkoutDraft } from '../db/schema'
+import { draftModelHash } from './zwiftSync'
 
 /** One version (disk or draft) of a workout, in the builder's absolute-time event model. */
 export interface LibraryVersion {
@@ -47,8 +48,8 @@ export function parseVersion(xml: string): LibraryVersion | null {
 }
 
 /** True when a draft's base file changed on disk *and* describes a different workout than the draft. */
-export function isStaleDraft(workout: Pick<ZwiftWorkout, 'contentHash' | 'modelHash'>, draft: Pick<ZwiftWorkoutDraft, 'baseHash' | 'modelHash'> | null | undefined): boolean {
-  return !!draft && draft.baseHash !== workout.contentHash && draft.modelHash !== workout.modelHash
+export function isStaleDraft(workout: Pick<ZwiftWorkout, 'contentHash' | 'modelHash'>, draft: Pick<ZwiftWorkoutDraft, 'baseHash' | 'xml'> | null | undefined): boolean {
+  return !!draft && draft.baseHash !== workout.contentHash && draftModelHash(draft.xml) !== workout.modelHash
 }
 
 /**

@@ -655,7 +655,8 @@ export function halfwayCues(blocks: readonly ZwoBlock[]): ZwoTimelineEvent[] {
   const events: ZwoTimelineEvent[] = []
   let cursor = 0
   for (const seg of zwoSegments(blocks)) {
-    if (!seg.free && seg.duration > 90 && seg.powerStart >= 0.95 && seg.powerStart === seg.powerEnd) {
+    const type = blocks[seg.blockIndex]!.type
+    if ((type === 'steady' || type === 'interval') && seg.duration > 90 && seg.powerStart >= 0.95) {
       events.push({
         at: cursor + Math.round(seg.duration / 2),
         text: HALFWAY_MESSAGES[events.length % HALFWAY_MESSAGES.length]!,
