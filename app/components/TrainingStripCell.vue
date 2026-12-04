@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One day in the phone week strip (TrainingWeekPager): weekday, date, zone badge
+ * One day in the phone week strip (TrainingWeekPager): weekday, zone badge
  * and TSS. Tapping selects it; the details show in the card below the strip.
  * Extra attributes and listeners fall through to the root <button>.
  */
@@ -59,10 +59,7 @@ const tssClass = computed(() => {
     class="relative flex h-[84px] w-full flex-col items-center justify-between rounded-[11px] pb-[9px] pt-[7px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400"
     :class="frameClass"
   >
-    <span class="flex flex-col items-center leading-[1.1]">
-      <span class="text-[10.5px] font-bold uppercase" :class="today ? 'text-orange-400' : 'text-stone-500'">{{ 'MTWTFSS'[weekday] }}</span>
-      <span class="text-base font-bold tabular" :class="today ? 'text-white' : state === 'ridden' ? 'text-stone-800' : 'text-stone-600'">{{ Number(day.date.slice(8)) }}</span>
-    </span>
+    <span class="text-[10.5px] font-bold uppercase leading-[1.1]" :class="today ? 'text-orange-400' : 'text-stone-500'">{{ 'MTWTFSS'[weekday] }}</span>
     <UIcon v-if="state === 'rest'" name="i-heroicons-moon" class="size-4 text-stone-400" />
     <span
       v-else
@@ -71,6 +68,5 @@ const tssClass = computed(() => {
     ><ZoneIcon :type="zone" class="size-3.5 text-xs" /></span>
     <span class="min-h-[17px] text-sm font-bold leading-[17px] tabular" :class="tssClass">{{ tss }}</span>
     <span v-if="state === 'ridden'" class="absolute inset-x-[9px] bottom-0 h-[3px] rounded-t bg-orange-600" />
-    <span v-if="dayNotes(day)" class="absolute right-1.5 top-1.5 size-1.5 rounded-full" :class="today ? 'bg-amber-400' : 'bg-amber-600'" />
   </button>
 </template>
