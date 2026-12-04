@@ -14,7 +14,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDB } from '../../../db'
 import { zwiftWorkouts, zwiftWorkoutDrafts } from '../../../db/schema'
-import { parseZwo, zwoCanonicalString, ZWO_LIMITS } from '../../../../shared/utils/zwo'
+import { parseZwo, stripCadence, zwoCanonicalString, ZWO_LIMITS } from '../../../../shared/utils/zwo'
 import { sha256Hex } from '../../../utils/zwiftSync'
 
 const Body = z.object({
@@ -43,10 +43,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 409, message: 'The file on disk changed since you started editing.' })
   }
 
+  // Compare against what a download would write, so saving that file back still
+  // clears the draft when cadence is flagged off (the stored xml keeps cadence).
+  const writeCadence = String(useRuntimeConfig(event).public.zwoCadence) === 'true'
+  const model = writeCadence ? parsed.workout : { ...parsed.workout, blocks: stripCadence(parsed.workout.blocks) }
+
   const values = {
     baseHash: workout.contentHash,
     xml,
-    modelHash: sha256Hex(zwoCanonicalString(parsed.workout)),
+    modelHash: sha256Hex(zwoCanonicalString(model)),
     updatedAt: new Date(),
   }
   await db.insert(zwiftWorkoutDrafts)

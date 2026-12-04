@@ -520,6 +520,11 @@ function clearWorkout() {
 const events = ref<TextEvent[]>([])
 const nextEventId = ref(1)
 
+// AI-built workouts (consumed above) get a halfway cue on their long, hard efforts.
+if (pendingWorkout) {
+  events.value = halfwayCues(pendingWorkout.blocks).map(e => ({ ...e, id: nextEventId.value++ }))
+}
+
 const timelineEvents = computed(() => events.value.map(e => ({ at: e.at, text: e.text })))
 
 /** Start (seconds) of the selected block, else the workout start. */
@@ -637,7 +642,11 @@ const isSavingDraft = ref(false)
 const confirmingRevert = ref(false)
 let confirmTimer: ReturnType<typeof setTimeout> | undefined
 
-function buildXml() {
+// Off by default: the builder still shows and edits cadence, the downloaded file just omits it.
+const writeCadence = String(useRuntimeConfig().public.zwoCadence) === 'true'
+
+/** `cadence` defaults to true so server-side drafts keep what the UI shows. */
+function buildXml({ cadence = true } = {}) {
   const base: ZwoMeta = libraryMeta.value
     ? { ...libraryMeta.value, name: title.value }
     : { name: title.value, author: '', description: '', sportType: 'bike', tags: [], extraMeta: {} }
@@ -646,7 +655,7 @@ function buildXml() {
   if (zoneType.value) tags.unshift(`zone:${zoneType.value}`)
   const meta: ZwoMeta = { ...base, tags }
   const withEvents = attachTextEvents(blocks.value.map(stripId), events.value.map(({ at, text, attrs }) => ({ at, text, attrs })))
-  return serializeZwo(meta, withEvents)
+  return serializeZwo(meta, withEvents, { cadence })
 }
 
 async function saveDraft() {
@@ -735,7 +744,7 @@ function download() {
   if (stale.value) return
   // Serialization lives in shared/utils/zwo.ts so the builder, the library
   // sync and the CLI scripts all write/read .zwo identically.
-  const xml = buildXml()
+  const xml = buildXml({ cadence: writeCadence })
   const fileName = editing.value
     ? editingFileName.value
     : `${(title.value || 'workout').replace(/[^a-z0-9]+/gi, '_')}.zwo`
