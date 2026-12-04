@@ -5,8 +5,9 @@
 #
 # NUXT_SEGMENTS_SYNC_TOKEN is the value in /home/forge/sprocket.jerome-arfouche.ca/.env.
 
+# <HEARTBEAT_URL> is the Better Stack heartbeat; it is only called when the reconcile request succeeds.
 # segment reconcile — nightly backstop for the per-ride Strava segment pass (see CLAUDE.md)
-0 4 * * * curl -fsS -X POST https://sprocket.jerome-arfouche.ca/api/segments/reconcile -H "Authorization: Bearer <NUXT_SEGMENTS_SYNC_TOKEN>"
+0 4 * * * curl -fsS -X POST https://sprocket.jerome-arfouche.ca/api/segments/reconcile -H "Authorization: Bearer <NUXT_SEGMENTS_SYNC_TOKEN>" && curl -fsS <HEARTBEAT_URL>
 
 # update-power-bests — DISABLED in Forge, kept there only as a fallback after the power-bests
 # refactor. Not needed; do not re-enable.
