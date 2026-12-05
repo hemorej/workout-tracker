@@ -1557,12 +1557,12 @@ function download() {
             <label class="block mb-[7px]" style="font: 600 12px 'Hanken Grotesk'; color: #78716c; letter-spacing: .04em; text-transform: uppercase;">
               Date
             </label>
-            <input
+            <DateField
               v-model="saveDate"
-              type="date"
+              aria-label="Date"
               class="w-full outline-none"
               style="font: 600 14px 'Hanken Grotesk'; color: #1c1917; border: 1.5px solid #e7e5e4; border-radius: 10px; padding: 11px 12px; background: #fff;"
-            >
+            />
           </div>
 
           <button

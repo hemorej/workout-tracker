@@ -284,7 +284,7 @@ async function handleSubmit() {
       <template #label>
         <span class="text-xs font-semibold text-stone-500 uppercase tracking-wide">Date</span>
       </template>
-      <UInput v-model="form.date" type="date" required class="w-full" />
+      <DateField v-model="form.date" class="h-8 w-full rounded-md bg-white px-2.5 text-sm text-stone-900 ring ring-inset ring-stone-300" />
     </UFormField>
 
     <!-- Name -->

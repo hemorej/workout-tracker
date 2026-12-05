@@ -15,6 +15,9 @@ importers:
 
   .:
     dependencies:
+      '@internationalized/date':
+        specifier: ^3.12.4
+        version: 3.12.4
       '@sentry/nuxt':
         specifier: ^11.21.0
         version: 11.21.0(fe660aa6aab388e349231e3caaecbbbe)
