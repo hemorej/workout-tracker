@@ -118,11 +118,11 @@ const DATE_PRESETS = computed(datePresets)
             <div class="mt-1 grid grid-cols-2 gap-2">
               <label class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[.08em] text-stone-500">
                 From
-                <input :value="draft.from" type="date" class="h-8 rounded-lg border border-stone-200 px-2 text-[13px] font-normal normal-case tracking-normal text-stone-800" @input="set({ ...draft, from: ($event.target as HTMLInputElement).value })">
+                <DateField :model-value="draft.from" clearable class="h-8 rounded-lg border border-stone-200 px-2 text-[13px] font-normal normal-case tracking-normal text-stone-800" @update:model-value="v => set({ ...draft, from: v })" />
               </label>
               <label class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[.08em] text-stone-500">
                 To
-                <input :value="draft.to" type="date" class="h-8 rounded-lg border border-stone-200 px-2 text-[13px] font-normal normal-case tracking-normal text-stone-800" @input="set({ ...draft, to: ($event.target as HTMLInputElement).value })">
+                <DateField :model-value="draft.to" clearable class="h-8 rounded-lg border border-stone-200 px-2 text-[13px] font-normal normal-case tracking-normal text-stone-800" @update:model-value="v => set({ ...draft, to: v })" />
               </label>
             </div>
           </div>
