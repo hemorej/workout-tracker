@@ -321,6 +321,45 @@ const searchBarH = ref(0)
 const collapse = useScrollCollapseValue()
 const chromeCollapsed = computed(() => collapse.value >= 0.35)
 
+// ── Back to this week (grid only) ────────────────────────────────────────────
+
+/** Where this week's row sits relative to the viewport once it's scrolled out of sight; null while visible. */
+const weekOffscreen = ref<'above' | 'below' | null>(null)
+/** Height of the sticky weekday header under the search block. */
+const DAY_HEADER_H = 44
+
+const currentWeekRow = () => gridEl.value?.querySelector<HTMLElement>(`[data-week="${training.currentMonday}"]`)
+/** Viewport y where the grid's rows come out from under the pinned bars. */
+const pinnedBottom = () =>
+  (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-sticky-h')) || 0) + searchBarH.value + DAY_HEADER_H
+
+function updateWeekOffscreen() {
+  const rect = searching.value || isMobile.value ? null : currentWeekRow()?.getBoundingClientRect()
+  if (!rect) weekOffscreen.value = null
+  else if (rect.bottom <= pinnedBottom()) weekOffscreen.value = 'above'
+  else weekOffscreen.value = rect.top >= window.innerHeight ? 'below' : null
+}
+
+function scrollToCurrentWeek(behavior: ScrollBehavior = 'auto') {
+  const week = currentWeekRow()
+  if (week) window.scrollTo({ top: week.getBoundingClientRect().top + window.scrollY - pinnedBottom(), behavior })
+}
+
+function backToThisWeek() {
+  scrollToCurrentWeek(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', updateWeekOffscreen, { passive: true })
+  window.addEventListener('resize', updateWeekOffscreen)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updateWeekOffscreen)
+  window.removeEventListener('resize', updateWeekOffscreen)
+})
+// Rows can move or vanish without a scroll (search, added weeks).
+watch([rows, searching, isMobile], updateWeekOffscreen, { flush: 'post' })
+
 /** Prepends older weeks, then restores the scroll offset so the view doesn't jump. */
 async function loadOlder() {
   const before = document.documentElement.scrollHeight
@@ -340,9 +379,7 @@ onMounted(() => {
   // Current week just under the sticky header (the page publishes its height after children mount).
   // Older weeks are only observed afterwards, so the initial position doesn't trigger a load.
   requestAnimationFrame(() => {
-    const week = searching.value || isMobile.value ? null : gridEl.value?.querySelector<HTMLElement>(`[data-week="${training.currentMonday}"]`)
-    const sticky = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-sticky-h')) || 0
-    if (week) window.scrollTo({ top: week.getBoundingClientRect().top + window.scrollY - sticky - searchBarH.value - 44 })
+    if (!searching.value && !isMobile.value) scrollToCurrentWeek()
 
     watch(sentinel, (el, old) => {
       if (old) observer.unobserve(old)
@@ -610,6 +647,20 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
         </button>
       </div>
     </template>
+
+    <!-- Desktop: jump back once this week's row has scrolled out of view -->
+    <Transition enter-active-class="transition-opacity" enter-from-class="opacity-0" leave-active-class="transition-opacity" leave-to-class="opacity-0">
+      <button
+        v-if="weekOffscreen"
+        type="button"
+        class="fixed bottom-6 right-6 z-[8] inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-orange-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-orange-700 shadow-lg shadow-stone-900/10 hover:bg-orange-50 max-sm:hidden"
+        @click="backToThisWeek"
+      >
+        <UIcon v-if="weekOffscreen === 'above'" name="i-heroicons-arrow-up" class="size-4" />
+        <UIcon v-else name="i-heroicons-arrow-down" class="size-4" />
+        This week
+      </button>
+    </Transition>
 
     <!-- Day card — one instance, anchored to the hovered / pinned cell -->
     <UPopover
