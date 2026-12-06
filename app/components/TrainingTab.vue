@@ -316,8 +316,8 @@ const searchBar = ref<HTMLElement | null>(null)
 const searchBarH = ref(0)
 
 // Phones: scrolling down (useScrollCollapse, 0..1) swaps the pinned metrics + search block for a slim
-// one-line metrics bar and the search bar; scrolling up swaps it back. Past this point the block is hidden (it keeps its
-// layout height, so nothing shifts).
+// one-line metrics bar and the search bar; scrolling up swaps it back. Past this point the block is hidden (its layout height
+// shrinks to the slim bar's via a negative bottom margin, so no blank gap is left above the content).
 const collapse = useScrollCollapseValue()
 const chromeCollapsed = computed(() => collapse.value >= 0.35)
 
@@ -460,7 +460,7 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
   <!-- `--training-search-h` is what the pinned block occupies below the app header: its full height, or the slim bar (~97px: slim metrics + search) once collapsed. -->
   <div
     class="flex flex-col gap-3.5"
-    :style="{ '--training-search-h': `calc(${searchBarH}px * (1 - var(--collapse, 0)) + 97px * var(--collapse, 0))` }"
+    :style="{ '--training-search-h': `calc(${searchBarH}px * (1 - var(--collapse, 0)) + 97px * var(--collapse, 0))`, '--search-bar-h': `${searchBarH}px` }"
   >
 
     <!-- Phones: slim metrics line + search bar, fading in as the block below fades out.
@@ -485,7 +485,7 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
          Phones: fades out (and is hidden) while collapsed, see above. -->
     <div
       ref="searchBar"
-      class="sticky z-[6] -mx-1 flex flex-col gap-3.5 bg-[#fafaf9] px-1 py-1.5"
+      class="sticky z-[6] -mx-1 flex flex-col gap-3.5 bg-[#fafaf9] px-1 py-1.5 max-sm:mb-[min(0px,calc((97px-var(--search-bar-h,97px))*var(--collapse,0)))]"
       :class="chromeCollapsed && 'invisible'"
       style="top: var(--app-sticky-h, 0px); opacity: calc(1 - var(--collapse, 0) * 3)"
     >
