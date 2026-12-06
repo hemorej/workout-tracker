@@ -49,14 +49,14 @@ const fitnessLabel = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-7 gap-y-3 rounded-[14px] border border-[#f0eeec] bg-white px-4 py-3 sm:flex-nowrap sm:gap-x-6 sm:px-[22px] sm:py-3.5">
-    <span class="w-full text-xl font-bold tabular sm:w-auto"><span class="text-primary">{{ weekday }}</span> {{ dateRest }}</span>
+  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-[14px] border border-[#f0eeec] bg-white px-3 py-2.5 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-3 sm:px-[22px] sm:py-3.5 sm:flex-nowrap">
+    <span class="col-start-1 text-base font-bold tabular sm:w-auto sm:text-xl"><span class="text-primary">{{ weekday }}</span> {{ dateRest }}</span>
     <span class="hidden h-7 w-px bg-[#e7e5e0] sm:block" />
 
-    <div class="grid w-full grid-cols-3 gap-3 sm:contents">
+    <div class="col-start-1 grid grid-cols-[auto_auto] justify-start gap-x-4 sm:contents">
       <div class="flex flex-col">
         <span class="text-[11px] font-medium uppercase tracking-[.08em] text-stone-500">TSS<span class="hidden sm:inline"> this week</span></span>
-        <span class="text-[17px] font-bold tabular sm:text-lg">{{ totals.doneTss }} <span class="text-xs font-medium text-stone-500">/ {{ totals.plannedTss }}</span></span>
+        <span class="text-[15px] font-bold tabular sm:text-lg">{{ totals.doneTss }} <span class="text-xs font-medium text-stone-500">/ {{ totals.plannedTss }}</span></span>
       </div>
       <div class="hidden flex-col sm:flex">
         <span class="text-[11px] font-medium uppercase tracking-[.08em] text-stone-500">Hours</span>
@@ -68,10 +68,10 @@ const fitnessLabel = computed(() => {
       </div>
       <span class="hidden h-7 w-px bg-[#e7e5e0] sm:block" />
 
-      <button type="button" class="flex cursor-pointer gap-[22px] text-left" title="View CTL/TSB history" @click="emit('openHistory')">
+      <button type="button" class="flex cursor-pointer gap-4 text-left sm:gap-[22px]" title="View CTL/TSB history" @click="emit('openHistory')">
         <span class="flex flex-col">
           <span class="text-[11px] font-semibold uppercase tracking-[.08em] text-emerald-600">CTL</span>
-          <span class="flex items-baseline gap-1.5 text-[17px] font-bold tabular sm:text-lg">
+          <span class="flex items-baseline gap-1.5 text-[15px] font-bold tabular sm:text-lg">
             {{ ctl.toFixed(1) }}
             <span v-if="ctlTrend" class="inline-flex flex-col items-center self-center text-[11px] leading-[0.75]" :class="ctlTrend.colorClass">
               <span v-for="i in ctlTrend.count" :key="i">{{ ctlTrend.symbol }}</span>
@@ -81,13 +81,13 @@ const fitnessLabel = computed(() => {
         </span>
         <span class="flex flex-col">
           <span class="text-[11px] font-semibold uppercase tracking-[.08em] text-amber-700">TSB</span>
-          <span class="text-[17px] font-bold tabular sm:text-lg">{{ formatSigned(tsb) }} <span class="hidden text-xs font-medium sm:inline" :class="formZone.colorClass">{{ formZone.label }}</span></span>
+          <span class="text-[15px] font-bold tabular sm:text-lg">{{ formatSigned(tsb) }} <span class="hidden text-xs font-medium sm:inline" :class="formZone.colorClass">{{ formZone.label }}</span></span>
         </span>
       </button>
     </div>
 
     <span class="hidden flex-1 sm:block" />
-    <div class="flex shrink-0 items-center gap-4 whitespace-nowrap">
+    <div class="col-start-2 row-span-2 row-start-1 flex shrink-0 flex-col items-start gap-2.5 whitespace-nowrap sm:flex-row sm:items-center sm:gap-4">
       <slot name="actions" />
       <button
         type="button"
