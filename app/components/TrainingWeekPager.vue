@@ -97,6 +97,15 @@ function onPointerUp(e: PointerEvent) {
 // ── Rest of the week ─────────────────────────────────────────────────────────
 
 const summary = ref<HTMLElement | null>(null)
+/** The week card pins under the search block; the selected-day scroll margin has to clear it too. */
+const pinned = ref<HTMLElement | null>(null)
+const pinnedH = ref(0)
+onMounted(() => {
+  if (!pinned.value) return
+  const ro = new ResizeObserver(([e]) => { pinnedH.value = Math.round(e?.borderBoxSize[0]?.blockSize ?? 0) })
+  ro.observe(pinned.value)
+  onBeforeUnmount(() => ro.disconnect())
+})
 
 async function pick(date: string) {
   emit('update:selected', date)
@@ -134,7 +143,12 @@ const NAME_CLASS = {
   <div v-if="week" class="flex flex-col gap-3">
     <span class="sr-only" aria-live="polite">{{ formatWeekRange(monday) }}</span>
 
-    <!-- Week pager -->
+    <!-- Week pager: pins under the search block, the day rows scroll behind it -->
+    <div
+      ref="pinned"
+      class="sticky z-[4] -mx-1 -mb-3 bg-[#fafaf9] px-1 pb-3"
+      style="top: calc(var(--app-sticky-h, 0px) + var(--training-search-h, 0px))"
+    >
     <div
       class="flex touch-pan-y flex-col gap-2.5 rounded-[14px] px-2.5 py-3"
       :class="[
@@ -176,9 +190,10 @@ const NAME_CLASS = {
         <span class="block h-full bg-orange-600" :style="{ width: `${progress * 100}%` }" />
       </span>
     </div>
+    </div>
 
     <!-- Selected day -->
-    <div v-if="selectedDay" ref="summary" style="scroll-margin-top: calc(var(--app-sticky-h, 0px) + var(--training-search-h, 0px))">
+    <div v-if="selectedDay" ref="summary" :style="{ scrollMarginTop: `calc(var(--app-sticky-h, 0px) + var(--training-search-h, 0px) + ${pinnedH}px)` }">
       <TrainingDaySummary
         :key="selectedDay.date"
         :day="selectedDay"

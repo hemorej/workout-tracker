@@ -41,7 +41,7 @@ sprocket/
 │   │   ├── TrainingWeekPager / TrainingDaySummary.vue ← Phone one-week-at-a-time view
 │   │   ├── TrainingToolbar / TrainingSearchList / TrainingSearchOverlay / TrainingFilterSheet.vue ← Search + filters
 │   │   ├── FilterChip / RangeSliders / HighlightedText.vue ← Search UI building blocks
-│   │   ├── TrainingMetricsStrip / TrainingMetricsCompact / TrainingNoteDialog.vue ← Headline metrics; day note editor
+│   │   ├── TrainingMetricsStrip / TrainingNoteDialog.vue ← Headline metrics; day note editor
 │   │   ├── WorkoutBuilderTab.vue ← Structured workout builder, exports Zwift .zwo files
 │   │   ├── ZwiftLibraryPanel.vue ← Builder dialog: browse/preview the mirrored Zwift workouts
 │   │   ├── WorkoutTimeline.vue ← Shared zone-coloured timeline (builder, library preview, thumbnails)
@@ -63,7 +63,6 @@ sprocket/
 │   │   ├── training.ts / trainingFilters.ts ← Training-tab day/week helpers; filter presets
 │   │   ├── trend.ts            ← Shared ▲/▼ trend-arrow helper
 │   │   └── blockDetect.ts      ← Training-block position detection for Suggest plan
-│   ├── composables/useScrollCollapse.ts ← Collapses the phone header on scroll
 │   └── middleware/
 │       ├── auth.ts             ← Redirects guests → /login
 │       └── guest.ts            ← Redirects logged-in users → /
