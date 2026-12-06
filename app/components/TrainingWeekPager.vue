@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The phone (< sm) Training view: one week at a time. A pager card (‹ › or
- * swipe) with a 7-day strip, the selected day's summary card, and the week's
- * other days as a list. Nothing is selected until a day is tapped, so the list
+ * swipe), the selected day's summary card, and the week's other days as a
+ * list. Nothing is selected until a day is tapped, so the list
  * starts with all seven; tapping outside the card closes it again. The week and selection are owned by TrainingTab.
  */
 import type { PlanEntry } from '#shared/types/training'
@@ -54,16 +54,11 @@ const eyebrow = computed(() => {
   return props.monday === addDaysIso(current, 7) ? 'Next week' : null
 })
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-const tssLine = computed(() => {
-  if (isCurrent.value) return `${totals.value.doneTss} / ${totals.value.plannedTss} TSS`
-  if (!isPast.value) return `${totals.value.plannedTss} TSS planned`
-  const missed = days.value.filter(d => dayState(d) === 'missed').length
-  return [
-    `${totals.value.doneTss} TSS`,
-    plural(days.value.filter(d => d.ride).length, 'ride'),
-    missed && `${missed} missed`,
-  ].filter(Boolean).join(' · ')
+const totalsLine = computed(() => {
+  const { doneTss, plannedTss, doneMinutes, plannedMinutes } = totals.value
+  if (isCurrent.value) return `${doneTss} / ${plannedTss} TSS · ${formatMinutes(doneMinutes)} / ${formatMinutes(plannedMinutes)}`
+  if (!isPast.value) return `${plannedTss} TSS · ${formatMinutes(plannedMinutes)} planned`
+  return `${doneTss} TSS · ${formatMinutes(doneMinutes)}`
 })
 
 // ── Week changes ─────────────────────────────────────────────────────────────
@@ -99,31 +94,6 @@ function onPointerUp(e: PointerEvent) {
   if (Math.abs(dx) > 48 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(dx < 0 ? 1 : -1)
 }
 
-const strip = ref<HTMLElement | null>(null)
-/** Cell to focus once an arrow key has moved the selection (possibly into a week still loading). */
-let pendingFocus: string | null = null
-
-function onArrow(date: string, delta: -1 | 1) {
-  const target = addDaysIso(date, delta)
-  const inWeek = days.value.some(d => d.date === target)
-  if (!inWeek && delta < 0 && prevDisabled.value) return
-  pendingFocus = target
-  emit('update:selected', target)
-  if (!inWeek) turn(delta)
-}
-
-watch([() => week.value?.monday, () => props.selected], () => {
-  const cell = pendingFocus && strip.value?.querySelector<HTMLElement>(`[data-date="${pendingFocus}"]`)
-  if (!cell) return
-  pendingFocus = null
-  cell.focus()
-}, { flush: 'post' })
-
-// A short cross-fade, no slide. Animating in place keeps keyboard focus intact.
-watch(() => props.monday, () => {
-  strip.value?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' })
-}, { flush: 'post' })
-
 // ── Rest of the week ─────────────────────────────────────────────────────────
 
 const summary = ref<HTMLElement | null>(null)
@@ -136,8 +106,7 @@ async function pick(date: string) {
 }
 
 /**
- * A click outside the open card closes it. The strip and the list pick their own
- * day, and dialogs, sheets and menus (portalled outside the app root) act on
+ * A click outside the open card closes it. The list picks its own day, and dialogs, sheets and menus (portalled outside the app root) act on
  * the card, so none of those count.
  */
 function onOutsideClick(e: MouseEvent) {
@@ -191,7 +160,7 @@ const NAME_CLASS = {
           <span v-if="suggestion" class="rounded-md bg-orange-100 px-[7px] py-0.5 text-[10.5px] font-semibold text-orange-700">{{ suggestion }}</span>
           <span v-else-if="eyebrow" class="text-[11px] font-extrabold uppercase tracking-[.1em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-600'">{{ eyebrow }}</span>
           <span class="text-[15px] font-bold uppercase tracking-[.06em] text-stone-800">{{ formatWeekRange(monday) }}</span>
-          <span class="text-[13px] text-stone-600 tabular">{{ tssLine }}</span>
+          <span class="text-[13px] text-stone-600 tabular">{{ totalsLine }}</span>
         </div>
         <button
           type="button"
@@ -206,20 +175,6 @@ const NAME_CLASS = {
       <span v-if="isCurrent" class="block h-[5px] overflow-hidden rounded-[3px] bg-orange-200" role="progressbar" aria-label="Week progress" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100">
         <span class="block h-full bg-orange-600" :style="{ width: `${progress * 100}%` }" />
       </span>
-
-      <div ref="strip" class="grid grid-cols-7 gap-1" data-day-picker>
-        <TrainingStripCell
-          v-for="(day, i) in days"
-          :key="day.date"
-          :day="day"
-          :weekday="i"
-          :selected="day.date === selectedDay?.date"
-          :current-week="isCurrent"
-          @click="emit('update:selected', day.date === selected ? null : day.date)"
-          @keydown.left.prevent="onArrow(day.date, -1)"
-          @keydown.right.prevent="onArrow(day.date, 1)"
-        />
-      </div>
     </div>
 
     <!-- Selected day -->
@@ -237,12 +192,12 @@ const NAME_CLASS = {
 
     <!-- The week's unselected days -->
     <div class="flex flex-col gap-1.5">
-      <h3 class="px-1 pt-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-stone-600">{{ selectedDay ? 'Rest of the week' : 'All days' }}</h3>
       <ul data-day-picker class="divide-y divide-stone-100 overflow-hidden rounded-xl border border-[#f0eeec] bg-white">
         <li v-for="day in otherDays" :key="day.date">
           <button
             type="button"
             class="relative grid min-h-[52px] w-full grid-cols-[48px_30px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-2 text-left"
+            :class="dayState(day) === 'missed' && 'rounded-xl border-[1.5px] border-dashed border-rose-300'"
             @click="pick(day.date)"
           >
             <span v-if="dayState(day) === 'ridden'" class="absolute inset-y-2.5 left-0 w-[3px] rounded-r bg-orange-600" />

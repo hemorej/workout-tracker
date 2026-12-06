@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The selected day under the phone week strip: a read-only summary with the
+ * The selected day under the phone week pager: a read-only summary with the
  * primary actions. Full editing stays in the sheet (TrainingDayDetail), opened
  * through `details`. Today uses the dark styling of the desktop Today card.
  */

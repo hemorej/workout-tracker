@@ -38,7 +38,7 @@ sprocket/
 │   ├── components/
 │   │   ├── TrainingTab.vue / PlanSuggest.vue ← Merged plan + log week grid; multi-week "Suggest plan" preview/apply/undo
 │   │   ├── TrainingWeekRow / TrainingDayCell / TrainingDayDetail.vue ← Desktop week row, day cell, day card
-│   │   ├── TrainingWeekPager / TrainingStripCell / TrainingDaySummary.vue ← Phone one-week-at-a-time view
+│   │   ├── TrainingWeekPager / TrainingDaySummary.vue ← Phone one-week-at-a-time view
 │   │   ├── TrainingToolbar / TrainingSearchList / TrainingSearchOverlay / TrainingFilterSheet.vue ← Search + filters
 │   │   ├── FilterChip / RangeSliders / HighlightedText.vue ← Search UI building blocks
 │   │   ├── TrainingMetricsStrip / TrainingMetricsCompact / TrainingNoteDialog.vue ← Headline metrics; day note editor
