@@ -29,15 +29,18 @@ export interface CoachWorkout {
   fuellingGuide: string
 }
 
-export const useCoachStore = defineStore('coach', () => {
-  const pendingWorkout = ref<CoachWorkout | null>(null)
+/** A generated workout plus the day it was built for, if any. */
+export type PendingCoachWorkout = CoachWorkout & { date?: string }
 
-  function setPendingWorkout(workout: CoachWorkout) {
-    pendingWorkout.value = workout
+export const useCoachStore = defineStore('coach', () => {
+  const pendingWorkout = ref<PendingCoachWorkout | null>(null)
+
+  function setPendingWorkout(workout: CoachWorkout, date?: string) {
+    pendingWorkout.value = { ...workout, date }
   }
 
   /** Returns the pending workout (if any) and clears it — read-once. */
-  function consumePendingWorkout(): CoachWorkout | null {
+  function consumePendingWorkout(): PendingCoachWorkout | null {
     const workout = pendingWorkout.value
     pendingWorkout.value = null
     return workout

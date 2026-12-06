@@ -223,7 +223,7 @@ async function onAutoBuild(date: string) {
       method: 'POST',
       query: { date },
     })
-    coach.setPendingWorkout(workout)
+    coach.setPendingWorkout(workout, date)
     // Don't set activeTab.value = 'builder' here: `/` and `/builder` are separate
     // route records (see coach.ts), so that would synchronously mount a throwaway
     // WorkoutBuilderTab on the current page that immediately consumes and clears

@@ -316,10 +316,49 @@ const searchBar = ref<HTMLElement | null>(null)
 const searchBarH = ref(0)
 
 // Phones: scrolling down (useScrollCollapse, 0..1) swaps the pinned metrics + search block for a slim
-// one-line metrics bar; scrolling up swaps it back. Past this point the block is hidden (it keeps its
+// one-line metrics bar and the search bar; scrolling up swaps it back. Past this point the block is hidden (it keeps its
 // layout height, so nothing shifts).
 const collapse = useScrollCollapseValue()
 const chromeCollapsed = computed(() => collapse.value >= 0.35)
+
+// ── Back to this week (grid only) ────────────────────────────────────────────
+
+/** Where this week's row sits relative to the viewport once it's scrolled out of sight; null while visible. */
+const weekOffscreen = ref<'above' | 'below' | null>(null)
+/** Height of the sticky weekday header under the search block. */
+const DAY_HEADER_H = 44
+
+const currentWeekRow = () => gridEl.value?.querySelector<HTMLElement>(`[data-week="${training.currentMonday}"]`)
+/** Viewport y where the grid's rows come out from under the pinned bars. */
+const pinnedBottom = () =>
+  (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-sticky-h')) || 0) + searchBarH.value + DAY_HEADER_H
+
+function updateWeekOffscreen() {
+  const rect = searching.value || isMobile.value ? null : currentWeekRow()?.getBoundingClientRect()
+  if (!rect) weekOffscreen.value = null
+  else if (rect.bottom <= pinnedBottom()) weekOffscreen.value = 'above'
+  else weekOffscreen.value = rect.top >= window.innerHeight ? 'below' : null
+}
+
+function scrollToCurrentWeek(behavior: ScrollBehavior = 'auto') {
+  const week = currentWeekRow()
+  if (week) window.scrollTo({ top: week.getBoundingClientRect().top + window.scrollY - pinnedBottom(), behavior })
+}
+
+function backToThisWeek() {
+  scrollToCurrentWeek(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', updateWeekOffscreen, { passive: true })
+  window.addEventListener('resize', updateWeekOffscreen)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updateWeekOffscreen)
+  window.removeEventListener('resize', updateWeekOffscreen)
+})
+// Rows can move or vanish without a scroll (search, added weeks).
+watch([rows, searching, isMobile], updateWeekOffscreen, { flush: 'post' })
 
 /** Prepends older weeks, then restores the scroll offset so the view doesn't jump. */
 async function loadOlder() {
@@ -340,9 +379,7 @@ onMounted(() => {
   // Current week just under the sticky header (the page publishes its height after children mount).
   // Older weeks are only observed afterwards, so the initial position doesn't trigger a load.
   requestAnimationFrame(() => {
-    const week = searching.value || isMobile.value ? null : gridEl.value?.querySelector<HTMLElement>(`[data-week="${training.currentMonday}"]`)
-    const sticky = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-sticky-h')) || 0
-    if (week) window.scrollTo({ top: week.getBoundingClientRect().top + window.scrollY - sticky - searchBarH.value - 44 })
+    if (!searching.value && !isMobile.value) scrollToCurrentWeek()
 
     watch(sentinel, (el, old) => {
       if (old) observer.unobserve(old)
@@ -420,23 +457,28 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
 </script>
 
 <template>
-  <!-- `--training-search-h` is what the pinned block occupies below the app header: its full height, or the slim bar (~40px) once collapsed. -->
+  <!-- `--training-search-h` is what the pinned block occupies below the app header: its full height, or the slim bar (~97px: slim metrics + search) once collapsed. -->
   <div
     class="flex flex-col gap-3.5"
-    :style="{ '--training-search-h': `calc(${searchBarH}px * (1 - var(--collapse, 0)) + 40px * var(--collapse, 0))` }"
+    :style="{ '--training-search-h': `calc(${searchBarH}px * (1 - var(--collapse, 0)) + 97px * var(--collapse, 0))` }"
   >
 
-    <!-- Phones: slim stand-in for the metrics card, fading in as the block below fades out.
+    <!-- Phones: slim metrics line + search bar, fading in as the block below fades out.
          A zero-height sticky wrapper, so it adds nothing to the layout (-mb cancels the flex gap). -->
     <div class="sticky z-[7] -mb-3.5 h-0 sm:hidden" style="top: calc(var(--app-sticky-h, 0px) + 6px)">
-      <TrainingMetricsCompact
-        class="absolute inset-x-0 top-0"
+      <div
+        class="absolute inset-x-0 top-0 flex flex-col gap-[13px] bg-[#fafaf9] pb-1.5"
         :class="!chromeCollapsed && 'invisible'"
         style="opacity: calc((var(--collapse, 0) - 0.3) * 3)"
-        :summary="training.summary"
-        :totals="strip"
-        @open-history="emit('openHistory')"
-      />
+      >
+        <TrainingMetricsCompact :summary="training.summary" :totals="strip" @open-history="emit('openHistory')" />
+        <TrainingSearchBar
+          :query="search.q"
+          :active="searching"
+          @search="searchOverlay = true"
+          @add="emit('action', { type: 'add-workout', date: localDateIso() })"
+        />
+      </div>
     </div>
 
     <!-- Metrics strip + search stay pinned under the app header while the weeks scroll.
@@ -454,26 +496,13 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
     </TrainingMetricsStrip>
     <TrainingToolbar class="max-sm:hidden" @add-workout="emit('action', { type: 'add-workout', date: localDateIso() })" />
 
-    <!-- Mobile: tap-to-search bar + add -->
-    <div class="flex items-center gap-2.5 sm:hidden">
-      <button
-        type="button"
-        class="flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-xl border-[1.5px] bg-stone-50 px-3.5 text-left text-[15px]"
-        :class="searching ? 'border-orange-300 text-stone-900' : 'border-stone-200 text-stone-400'"
-        @click="searchOverlay = true"
-      >
-        <span class="text-[15px]">⌕</span>
-        <span class="truncate">{{ search.q || 'Search workouts and plans…' }}</span>
-      </button>
-      <button
-        type="button"
-        class="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-orange-600 text-white shadow-sm shadow-orange-600/20"
-        aria-label="Add workout"
-        @click="emit('action', { type: 'add-workout', date: localDateIso() })"
-      >
-        <UIcon name="i-heroicons-plus" class="size-5" />
-      </button>
-    </div>
+    <TrainingSearchBar
+      class="sm:hidden"
+      :query="search.q"
+      :active="searching"
+      @search="searchOverlay = true"
+      @add="emit('action', { type: 'add-workout', date: localDateIso() })"
+    />
 
     <!-- Search summary: count, one pill per active filter, Clear all -->
     <div v-if="searching" class="flex flex-wrap items-center gap-2">
@@ -619,7 +648,19 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
       </div>
     </template>
 
-    <p class="text-center text-xs text-stone-300">CTL = 42-day avg &nbsp;·&nbsp; ATL = 7-day avg &nbsp;·&nbsp; TSB = CTL − ATL</p>
+    <!-- Desktop: jump back once this week's row has scrolled out of view -->
+    <Transition enter-active-class="transition-opacity" enter-from-class="opacity-0" leave-active-class="transition-opacity" leave-to-class="opacity-0">
+      <button
+        v-if="weekOffscreen"
+        type="button"
+        class="fixed bottom-6 right-6 z-[8] inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-orange-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-orange-700 shadow-lg shadow-stone-900/10 hover:bg-orange-50 max-sm:hidden"
+        @click="backToThisWeek"
+      >
+        <UIcon v-if="weekOffscreen === 'above'" name="i-heroicons-arrow-up" class="size-4" />
+        <UIcon v-else name="i-heroicons-arrow-down" class="size-4" />
+        This week
+      </button>
+    </Transition>
 
     <!-- Day card — one instance, anchored to the hovered / pinned cell -->
     <UPopover

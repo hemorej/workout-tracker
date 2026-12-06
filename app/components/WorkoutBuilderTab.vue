@@ -14,6 +14,8 @@
  */
 
 import { useCoachStore } from '~/stores/coach'
+import { hasContent } from '~/stores/training'
+import type { PlanEntry, TrainingDaysResponse } from '#shared/types/training'
 import { useTrainingStore } from '~/stores/training'
 import { useZwiftLibraryStore, type LibraryPendingOpen, type LibraryVersion } from '~/stores/zwiftLibrary'
 import type { ZwoBlock, ZwoMeta, ZwoZoneName } from '#shared/utils/zwo'
@@ -140,6 +142,7 @@ const coach = useCoachStore()
 const pendingWorkout = coach.consumePendingWorkout()
 if (pendingWorkout) {
   title.value = pendingWorkout.name
+  if (pendingWorkout.date) saveDate.value = pendingWorkout.date
   fuellingNotes.value = pendingWorkout.fuellingGuide
   blocks.value = pendingWorkout.blocks.map((b) => {
     const block = { ...b, id: nextId.value } as Block
@@ -148,13 +151,44 @@ if (pendingWorkout) {
   })
 }
 
+/** Set while asking to overwrite: the chosen date and what's already saved on it. */
+const overwrite = ref<{ date: string, plan: PlanEntry } | null>(null)
+
+/** Saves straight to an empty day; a day with a plan or note asks first. */
 async function saveToPlannedWorkout() {
+  const date = saveDate.value
+  isSaving.value = true
+  try {
+    // Fetched fresh: the store may not cover this date, or be out of date.
+    const { days } = await $fetch<TrainingDaysResponse>('/api/training/days', { query: { from: date, to: date } })
+    const plan = days.find(d => d.date === date)?.plan
+    if (hasContent(plan)) {
+      overwrite.value = { date, plan }
+      isSaving.value = false
+      return
+    }
+  }
+  catch {
+    toast.add({ title: 'Could not save planned workout', color: 'error' })
+    isSaving.value = false
+    return
+  }
+  await writePlannedWorkout(date)
+}
+
+function confirmOverwrite() {
+  const { date } = overwrite.value!
+  overwrite.value = null
+  return writePlannedWorkout(date)
+}
+
+async function writePlannedWorkout(date: string) {
   isSaving.value = true
   try {
     await $fetch('/api/planned-workouts', {
       method: 'PUT',
       body: {
-        date: saveDate.value,
+        date,
         name: title.value || null,
         // No `type` here: AI-generated/manually-built workouts mix zones, so this
         // save shouldn't classify one — and omitting the key (rather than sending
@@ -162,7 +196,8 @@ async function saveToPlannedWorkout() {
         // already set for this date (e.g. from the Training tab).
         tss: totalTSS.value,
         durationMinutes: Math.round(totalDuration.value / 60),
-        notes: fuellingNotes.value || null,
+        // Omitted when empty, so an existing note on that day is kept.
+        notes: fuellingNotes.value || undefined,
       },
     })
     toast.add({ title: 'Saved to planned workout', color: 'success' })
@@ -1578,6 +1613,22 @@ function download() {
         </div>
       </div>
     </div>
+    <UModal
+      :open="!!overwrite"
+      title="Replace planned workout?"
+      :description="overwrite ? `${formatDayLong(overwrite.date)} already has ${overwrite.plan.name ? `“${overwrite.plan.name}”` : overwrite.plan.type || overwrite.plan.tss != null ? 'a planned session' : 'a note'}.` : ''"
+      @update:open="(open: boolean) => { if (!open) overwrite = null }"
+    >
+      <template #body>
+        <p v-if="overwrite?.plan.notes" class="text-sm text-stone-600">
+          {{ fuellingNotes ? 'Its note will be replaced too.' : 'Its note will be kept.' }}
+        </p>
+        <div class="mt-3 flex justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="overwrite = null">Cancel</UButton>
+          <UButton @click="confirmOverwrite">Replace</UButton>
+        </div>
+      </template>
+    </UModal>
     <ZwiftLibraryPanel
       v-if="libraryOpen"
       :ftp="ftp"
