@@ -14,9 +14,9 @@ minimumReleaseAge: 4320
 # minimumReleaseAgeExclude:
 #   - some-package
 minimumReleaseAgeExclude:
-  # tar 8.1.4: security fix (GHSA-5vw7-xqq4-x9hg, GHSA-q6pp-gp3x-fc7h), published
-  # 2026-12-06 with npm provenance. Safe to remove after 2026-12-09 22:05 UTC.
-  - tar@8.1.4
+  # tar 8.1.5: security fix (GHSA-qxp6-2fh7-hvwj), published 2026-12-07 with npm
+  # provenance. Safe to remove after 2026-12-10 17:58 UTC.
+  - tar@8.1.5
 
 overrides:
   '@nuxt/schema': '^4.6.4'
@@ -25,7 +25,7 @@ overrides:
   minimatch@10: '^11.0.1'
   # tar 7.x has unpatched CVEs. @mapbox/node-pre-gyp still asks for ^7 and calls
   # APIs that 8.x removed; only safe while nothing runs its archive commands.
-  'tar@7': '^8.1.4'
+  'tar@7': '^8.1.5'
 
 # Build/dev-time only transitive deps of nuxt > nitropack (listhen dev server,
 # globby file matching); neither ships in .output. Remove once patched upstream.
