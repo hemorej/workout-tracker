@@ -12,7 +12,7 @@ everything specific to this app. Facts as of 2026-10-23.
 | Stack | Nuxt 4 / Nitro (`node server/index.mjs`) behind nginx, PostgreSQL (`sprocketdb`) |
 | Process | supervisor program `daemon-912439`, `user=forge`, **port 8000**, log `/home/forge/.forge/daemon-912439.log` |
 | Site root | `/home/forge/sprocket/current/` → `releases/<id>/`, 4 releases kept; nginx serves `current/.output/public` and proxies the rest to `0.0.0.0:8000` |
-| TLS | Let's Encrypt via Forge, renewed Sat 11:44 (`/root/.letsencrypt-renew/3562617`) — moves to certbot in the next step |
+| TLS | Let's Encrypt via certbot (webroot `/home/forge/.letsencrypt`), renewed by `certbot.timer`; certificate in `/etc/letsencrypt/live/sprocket.jerome-arfouche.ca/` |
 | Node | 26.x (`package.json` engines, CI, and the server's v26.12.1) |
 
 ## Files here
@@ -23,7 +23,6 @@ everything specific to this app. Facts as of 2026-10-23.
 | `nginx.conf` | The vhost (`/etc/nginx/sites-available/sprocket.jerome-arfouche.ca`) | By hand; `./snapshot.sh` flags drift |
 | `supervisord.conf` | The Nitro daemon (`/etc/supervisor/conf.d/daemon-912439.conf`) | By hand (`supervisorctl reread && update`); `./snapshot.sh` flags drift |
 | `postgres.sql` | One-time role/database grants (run as `postgres`; set the password) | By hand |
-| `forge-conf/` | Forge-generated includes, read-only reference. `site.conf` holds the `proxy_pass http://0.0.0.0:8000`, headers and the `.`-file deny rule | Refreshed by `./snapshot.sh` — except `before/ssl_redirect.conf`, hand-edited to `include snippets/http-redirect.conf` (bot rules before the 80 → 443 redirect), so it is a `check` file: Forge may regenerate it, re-apply if `./snapshot.sh` shows DRIFT |
 | `zwift-workout-mirror.plist.example`, `zwift-ride-uploader.plist.example` | launchd agents for the two **Mac-side** Zwift daemons that call this server | Copied to `~/Library/LaunchAgents/` (not on the droplet) |
 | `crontab` | The nightly segment reconcile job | `crontab -e` as `forge` (keep the other lines) |
 | `env.example` | Names of the variables in the server-side `.env` | — |
@@ -67,9 +66,20 @@ app gets them only through their `NUXT_` names, so a new `runtimeConfig` value n
 
 ## nginx
 
-`nginx.conf` sets `client_max_body_size 8m` (Zwift FIT uploads), serves `/_nuxt/` with `gzip_static` and
-`expires 1y; immutable`, and includes `forge-conf/3264841/site.conf` for the proxy. Shared pieces come from
-`~/Code/util/infra/nginx/` (`snippets/bot-mitigation.conf`, the `sprocket_api` zone — commented out).
+`nginx.conf` is self-contained (no Forge includes). It sets `client_max_body_size 8m` (Zwift FIT uploads), serves
+`/_nuxt/` with `gzip_static` and `expires 1y; immutable`, and proxies the rest to `0.0.0.0:8000`. Shared pieces come
+from `~/Code/util/infra/nginx/` (`snippets/bot-mitigation.conf`, `snippets/http-redirect.conf`, the `sprocket_api`
+zone — commented out). The error log keeps its old name, `/var/log/nginx/3264841-error.log`, for Vector and logrotate.
+
+## TLS (certbot)
+
+```bash
+certbot certonly --webroot -w /home/forge/.letsencrypt \
+  -d sprocket.jerome-arfouche.ca -d www.sprocket.jerome-arfouche.ca --deploy-hook 'systemctl reload nginx'
+certbot renew --dry-run --cert-name sprocket.jerome-arfouche.ca
+```
+
+HSTS is on droplet-wide, so an expired certificate locks visitors out: watch the dry run and an SSL-expiry monitor.
 
 ## Scheduled jobs
 
@@ -80,9 +90,3 @@ app gets them only through their `NUXT_` names, so a new `runtimeConfig` value n
 
 - The Mac-side Zwift daemons need the tokens in their plists to equal `NUXT_ZWIFT_SYNC_TOKEN` /
   `NUXT_ZWIFT_ACTIVITY_TOKEN` in the server `.env`.
-
-## Leaving Forge — what is left
-
-- **vhost includes** — inline `forge-conf/3264841/site.conf` and the redirects, drop the `# FORGE …` lines.
-- **TLS** — Forge-managed `ssl_certificate` paths (`/etc/nginx/ssl/domains/1764571/<cert-id>/`), rewritten on every
-  renewal; keep `/.well-known/acme-challenge/` served from `/home/forge/.letsencrypt/`.
