@@ -126,7 +126,7 @@ export default defineNuxtConfig({
         stravaRefreshToken: process.env.STRAVA_REFRESH_TOKEN,
 
         // Shared secret authenticating POST /api/segments/reconcile, the
-        // nightly tracked-segments safety net (hit by a Forge scheduled job).
+        // nightly tracked-segments safety net (hit by a cron job on the server).
         // Generate with: openssl rand -hex 32
         segmentsSyncToken: process.env.NUXT_SEGMENTS_SYNC_TOKEN,
 
@@ -155,7 +155,7 @@ export default defineNuxtConfig({
 
         // Directory where the webhook persists raw Wahoo FIT files. Relative
         // paths resolve against the process cwd; defaults to a gitignored dev
-        // dir. In production set an absolute path OUTSIDE the Forge release
+        // dir. In production set an absolute path OUTSIDE the release
         // dir so the files survive deploys and accumulate over time.
         fitStorageDir: process.env.NUXT_FIT_STORAGE_DIR || '.data/fit-files',
 
