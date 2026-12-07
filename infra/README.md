@@ -11,56 +11,57 @@ everything specific to this app. Facts as of 2026-10-23.
 | Domain | `sprocket.jerome-arfouche.ca` (`www.` → apex, port 80 → https) |
 | Stack | Nuxt 4 / Nitro (`node server/index.mjs`) behind nginx, PostgreSQL (`sprocketdb`) |
 | Process | supervisor program `daemon-912439`, `user=forge`, **port 8000**, log `/home/forge/.forge/daemon-912439.log` |
-| Site root | `/home/forge/sprocket.jerome-arfouche.ca/current/` → `releases/<id>/`, 4 releases kept (Forge setting); nginx serves `current/.output/public` and proxies the rest to `0.0.0.0:8000` |
-| Forge site id | `3264841` |
-| TLS | Let's Encrypt via Forge, renewed Sat 11:44 (`/root/.letsencrypt-renew/3562617`) |
+| Site root | `/home/forge/sprocket/current/` → `releases/<id>/`, 4 releases kept; nginx serves `current/.output/public` and proxies the rest to `0.0.0.0:8000` |
+| TLS | Let's Encrypt via Forge, renewed Sat 11:44 (`/root/.letsencrypt-renew/3562617`) — moves to certbot in the next step |
 | Node | 26.x (`package.json` engines, CI, and the server's v26.12.1) |
 
 ## Files here
 
 | File | Purpose | Applied how |
 |---|---|---|
-| `forge_deploy.sh` | The deploy script — identical to the one in Forge's *Deploy Script* box | Keep the two in step by hand (it isn't on the server, so `snapshot.sh` can't check it) |
+| `deploy.conf`, `secrets.list` | Settings for `/usr/local/bin/deploy` (`/etc/deploy/apps/sprocket.conf`), including the migration step; the keys of the DO secret `sprocket` | By hand (root); `./snapshot.sh` flags drift |
 | `nginx.conf` | The vhost (`/etc/nginx/sites-available/sprocket.jerome-arfouche.ca`) | By hand; `./snapshot.sh` flags drift |
-| `supervisord.conf` | The Nitro daemon (`/etc/supervisor/conf.d/daemon-912439.conf`) | Created by Forge's *Daemons* page; `./snapshot.sh` flags drift |
+| `supervisord.conf` | The Nitro daemon (`/etc/supervisor/conf.d/daemon-912439.conf`) | By hand (`supervisorctl reread && update`); `./snapshot.sh` flags drift |
 | `postgres.sql` | One-time role/database grants (run as `postgres`; set the password) | By hand |
 | `forge-conf/` | Forge-generated includes, read-only reference. `site.conf` holds the `proxy_pass http://0.0.0.0:8000`, headers and the `.`-file deny rule | Refreshed by `./snapshot.sh` — except `before/ssl_redirect.conf`, hand-edited to `include snippets/http-redirect.conf` (bot rules before the 80 → 443 redirect), so it is a `check` file: Forge may regenerate it, re-apply if `./snapshot.sh` shows DRIFT |
 | `zwift-workout-mirror.plist.example`, `zwift-ride-uploader.plist.example` | launchd agents for the two **Mac-side** Zwift daemons that call this server | Copied to `~/Library/LaunchAgents/` (not on the droplet) |
-| `crontab` | The Forge Scheduler jobs, written as crontab lines. Documentation only — nothing installs it | Recreate on the droplet when leaving Forge |
+| `crontab` | The nightly segment reconcile job | `crontab -e` as `forge` (keep the other lines) |
 | `env.example` | Names of the variables in the server-side `.env` | — |
 | `manifest`, `snapshot.sh` | What to compare with the server, and the script | `./snapshot.sh` |
 
 ## Server layout
 
 ```
-/home/forge/sprocket.jerome-arfouche.ca/
-  .env                       read by the supervisor program (`set -a; source .env`) — see env.example
+/home/forge/sprocket/
+  .env                       rendered by the deploy from the DO secret `sprocket` (0600)
   storage/
-    fit-files/               raw FIT files from the Wahoo webhook (NUXT_FIT_STORAGE_DIR, absolute path)
+    fit-files/               raw FIT files (NUXT_FIT_STORAGE_DIR, absolute path)
     zwift-archive/
   current -> releases/<id>
   releases/<id>/
     .env -> ../../.env
-    storage/fit-files -> ../../storage/fit-files     (Forge "linked directory" setting, not created by forge_deploy.sh)
-    .output/                 self-contained Nitro bundle; node_modules and .nuxt are deleted after the build
+    .output/                 self-contained Nitro bundle, built on the CI runner
+    drizzle/, migrate.cjs    migrations and their single-file runner
 ```
 
-Nothing from the volume is used. Changing a variable in `.env` needs
-`sudo supervisorctl restart daemon-912439:daemon-912439_00`.
+Nothing from the volume is used. **`storage/` exists only on this droplet** (and its backups).
+
+Change a secret with `doctl secrets set sprocket --region tor1 --value KEY=value` (never `update --replace`, it drops
+the other keys), then run the CI workflow on `main` (Actions → CI → Run workflow).
+
+**The build sees no secrets.** `nuxt.config.ts` reads names such as `DATABASE_URL` while building; on the server the
+app gets them only through their `NUXT_` names, so a new `runtimeConfig` value needs its `NUXT_` key in the secret and in
+`secrets.list`. The manual scripts in `scripts/` expect `DATABASE_URL`: pass `DATABASE_URL="$NUXT_DATABASE_URL"`.
 
 ## Deploy
 
-> **To turn on error reporting:** add `SENTRY_DSN` and `NUXT_PUBLIC_SENTRY_DSN` (same value) to the
-> server `.env`, then `sudo supervisorctl restart daemon-912439:daemon-912439_00`. The server SDK is
-> bundled into the build, so the daemon command stays `node server/index.mjs`.
-
-1. Push to `main` → `deploy` job in `.github/workflows/ci.yml` (after `checks`, environment `production`) calls
-   the Forge deploy-trigger URL (secret `FORGE_DEPLOY_URL`), waits for that deployment to finish via the Forge API
-   (secrets `FORGE_API_TOKEN`, `FORGE_ORG`, `FORGE_SERVER_ID`, `FORGE_SITE_ID`) and checks that the site answers.
-2. `forge_deploy.sh`: `$CREATE_RELEASE()`, strip the token from the remote URL,
-   `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm build`, **`pnpm db:migrate`**, delete `node_modules`
-   and `.nuxt`, `$ACTIVATE_RELEASE()`, `sudo supervisorctl restart daemon-912439:daemon-912439_00`, then a
-   non-fatal, at most weekly `pnpm store prune` (the pnpm store is shared by every site on the box).
+1. Push to `main` → `.github/workflows/ci.yml`: `checks` (typecheck, tests, build, smoke test, bundle the migrator,
+   upload the release), then `deploy` (environment `production`): fetch the DO secret, check it against `secrets.list`,
+   render `.env`, pipe the release over SSH to the forced command `deploy sprocket` (`DEPLOY_SSH_KEY`,
+   `DEPLOY_KNOWN_HOSTS`, variable `DEPLOY_HOST`, token `DO_SECRETS_TOKEN`).
+2. `/usr/local/bin/deploy` (source `util/infra/deploy/`, settings `deploy.conf`): unpacks into `releases/<ts>`,
+   **runs the migrations** (a failure aborts, the old release keeps running), swaps `current`, restarts the daemon,
+   checks `/login` locally and rolls back if that fails. A rollback does not undo migrations.
 
 `forge` may run `supervisorctl restart|start|stop|status|update` without a password (`util/infra/droplet.md`).
 
@@ -72,25 +73,16 @@ Nothing from the volume is used. Changing a variable in `.env` needs
 
 ## Scheduled jobs
 
-Forge Scheduler (user `forge`), written out in `crontab`: **`segment reconcile`**, daily at 04:00, POSTs to
-`/api/segments/reconcile` with `NUXT_SEGMENTS_SYNC_TOKEN`. A second job, `update-power-bests`, is disabled and kept
-in Forge only as a fallback from the power-bests refactor; it isn't needed.
-
-These jobs do not appear in `crontab -l` for `forge` or `root` on the droplet, so Forge runs them some other way.
-They won't keep running by themselves once Forge is gone.
+`segment reconcile`, daily at 04:00 from the `forge` crontab (see `crontab`): POSTs to `/api/segments/reconcile` with
+`NUXT_SEGMENTS_SYNC_TOKEN` from `.env`, then pings the Better Stack heartbeat (`SEGMENTS_HEARTBEAT_URL`).
 
 ## Things to check
 
 - The Mac-side Zwift daemons need the tokens in their plists to equal `NUXT_ZWIFT_SYNC_TOKEN` /
   `NUXT_ZWIFT_ACTIVITY_TOKEN` in the server `.env`.
 
-## Leaving Forge — what needs a new owner
+## Leaving Forge — what is left
 
-- **The Forge macros** `$CREATE_RELEASE()` / `$ACTIVATE_RELEASE()`: clone, `current` swap, pruning, the `.env`
-  link and the `storage/fit-files` linked directory.
-- **Deploy trigger** — SSH as `forge` replaces the curl in `ci.yml`.
 - **vhost includes** — inline `forge-conf/3264841/site.conf` and the redirects, drop the `# FORGE …` lines.
-- **The daemon** — `supervisord.conf` is an ordinary supervisor program and stays as is.
 - **TLS** — Forge-managed `ssl_certificate` paths (`/etc/nginx/ssl/domains/1764571/<cert-id>/`), rewritten on every
   renewal; keep `/.well-known/acme-challenge/` served from `/home/forge/.letsencrypt/`.
-- **The scheduled job** — add the `segment reconcile` line from `crontab` to the `forge` crontab.

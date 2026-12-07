@@ -3,7 +3,7 @@ name: CI
 # Pushes to main are deploys, so title them that way instead of GitHub's
 # default, the head commit message ("Merge pull request #…"). Expressions have
 # no substring(), so a short SHA isn't possible here; run_number is used instead.
-run-name: "${{ github.event_name == 'push' && format('Deploy to production (#{0})', github.run_number) || format('CI: {0}', github.event.pull_request.title) }}"
+run-name: "${{ github.event_name == 'pull_request' && format('CI: {0}', github.event.pull_request.title) || format('Deploy to production (#{0})', github.run_number) }}"
 
 # Gate for deploys: typecheck, tests, build and a smoke test. Dependency audits run
 # separately (audit.yml) so a newly disclosed advisory can't block an
@@ -13,6 +13,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:  # re-deploy main, e.g. after changing a secret
 
 jobs:
   checks:
@@ -49,7 +50,7 @@ jobs:
         env:
           NODE_ENV: production
           PORT: "3000"
-          NUXT_SESSION_PASSWORD: ci-smoke-test-only-not-a-real-secret
+          NUXT_APP_SECRET: ci-smoke-test-only-not-a-real-secret
         run: |
           node .output/server/index.mjs > server.log 2>&1 &
           server=$!
@@ -63,120 +64,107 @@ jobs:
           fi
           exit "$status"
 
+      # Only pushes to main ship. The artifact is exactly what lands in releases/<id>/ on the droplet: the
+      # self-contained Nitro output, plus the migrations and a single-file migrator (infra/deploy.conf runs it
+      # before the swap). No secrets are present at build time; the server supplies NUXT_* variables.
+      - name: Package release
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        run: |
+          pnpm exec esbuild scripts/migrate-prod.mjs --bundle --platform=node --format=cjs --target=node26 \
+            --external:pg-native --outfile=out/migrate.cjs
+          tar -czf out/release.tar.gz .output drizzle -C out migrate.cjs
+
+      - name: Upload release artifact
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: out/release.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   # Deploys only after `checks` passes, and only for pushes to main (never PRs).
-  # Quick Deploy is off in Forge; this calls the site's Deployment Trigger URL,
-  # which just makes Forge deploy its configured branch. The URL lives in the
-  # `production` Environment (restricted to main), not in repo-level secrets.
+  # The release is piped over SSH to a forced command on the droplet (`deploy sprocket`, see
+  # util/infra/deploy/); the key can run nothing else. The runtime .env is rendered from the DigitalOcean
+  # secret `sprocket` (keys listed in infra/secrets.list). The `production` Environment (restricted to main)
+  # holds DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS and DO_SECRETS_TOKEN; variable DEPLOY_HOST.
   deploy:
     name: Deploy to production
     needs: checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
-    permissions: {}
+    permissions:
+      contents: read
     concurrency:
       group: deploy
       cancel-in-progress: false
+    env:
+      APP: sprocket
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
     steps:
-      - name: Trigger Forge deployment
-        # forge_deploy_* are Forge's reserved params: they fill the Deployments
-        # table (otherwise N/A) and the FORGE_DEPLOY_* env vars in the deploy
-        # script. Values go through env, never interpolated into the shell.
-        env:
-          FORGE_DEPLOY_URL: ${{ secrets.FORGE_DEPLOY_URL }}
-          COMMIT_SHA: ${{ github.sha }}
-          COMMIT_AUTHOR: ${{ github.event.head_commit.author.name }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          curl -fsS --max-time 30 -G "$FORGE_DEPLOY_URL" \
-            --data-urlencode "forge_deploy_branch=main" \
-            --data-urlencode "forge_deploy_commit=$COMMIT_SHA" \
-            --data-urlencode "forge_deploy_author=$COMMIT_AUTHOR" \
-            --data-urlencode "forge_deploy_message=${COMMIT_MESSAGE%%$'\n'*}" \
-            > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: infra/secrets.list
+          sparse-checkout-cone-mode: false
 
-      # The trigger returns as soon as Forge accepts the request; the deploy
-      # itself runs async. Find the deployment for this commit through the
-      # Forge API and poll it until it reaches a terminal status, so a failed
-      # build or deploy script turns this red (with the Forge log printed).
-      # Forge may record the commit hash short or full, so match by prefix.
-      - name: Wait for Forge deployment
-        timeout-minutes: 5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: artifact
+
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2.5.2
+        with:
+          token: ${{ secrets.DO_SECRETS_TOKEN }}
+
+      - name: Assemble release (artifact + rendered .env + sha)
         env:
-          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
-          FORGE_ORG: ${{ secrets.FORGE_ORG }}
-          FORGE_SERVER_ID: ${{ secrets.FORGE_SERVER_ID }}
-          FORGE_SITE_ID: ${{ secrets.FORGE_SITE_ID }}
           COMMIT_SHA: ${{ github.sha }}
         run: |
-          base="https://forge.laravel.com/api/orgs/$FORGE_ORG/servers/$FORGE_SERVER_ID/sites/$FORGE_SITE_ID/deployments"
-          api() {
-            curl -fsS --max-time 15 \
-              -H "Authorization: Bearer $FORGE_API_TOKEN" \
-              -H "Accept: application/json" "$@"
-          }
+          set -euo pipefail
+          mkdir rel && tar -xzf artifact/release.tar.gz -C rel
+          mkdir -p rel/.deploy && printf '%s\n' "$COMMIT_SHA" > rel/.deploy/sha
+          # doctl prints KEY=VALUE lines. Render as KEY='value': bash `source` and Laravel's dotenv both read it.
+          doctl secrets get "$APP" --region tor1 --kvs > kv.txt
+          python3 - <<'PY'
+          import re, sys
+          want = [l.strip() for l in open("infra/secrets.list") if l.strip() and not l.startswith("#")]
+          got = {}
+          for line in open("kv.txt"):
+              line = line.rstrip("\n")
+              if not line: continue
+              k, _, v = line.partition("=")
+              if not re.fullmatch(r"[A-Z][A-Z0-9_]*", k): sys.exit(f"bad key {k!r}")
+              if "'" in v: sys.exit(f"{k}: value contains a single quote")
+              got[k] = v
+          missing = [k for k in want if not got.get(k)]
+          if missing: sys.exit("missing or empty in secret: " + ", ".join(missing))
+          extra = [k for k in got if k not in want]
+          if extra: print("::warning::keys not in infra/secrets.list: " + ", ".join(extra))
+          with open("rel/.deploy/env", "w") as f:
+              for k, v in got.items(): f.write(f"{k}='{v}'\n")
+          PY
+          rm -f kv.txt
 
-          # Fail fast if Forge never shows a deployment for this commit (e.g.
-          # the hash isn't recorded), instead of waiting out the step timeout.
-          find_deadline=$((SECONDS + 120))
-          id=""
-          last=""
-          while true; do
-            if [ -z "$id" ]; then
-              recent=$(api -G "$base" \
-                --data-urlencode "sort=-created_at" \
-                --data-urlencode "page[size]=10") || recent=""
-              id=$(printf '%s' "$recent" \
-                | jq -r --arg sha "$COMMIT_SHA" '
-                    [.data[]
-                      | .attributes.commit.hash as $h
-                      | select($h != null and $h != ""
-                          and (($sha | startswith($h)) or ($h | startswith($sha))))
-                      | .id][0] // empty') || id=""
-              [ -n "$id" ] && echo "Forge deployment $id found for $COMMIT_SHA"
-              if [ -z "$id" ] && [ "$SECONDS" -ge "$find_deadline" ]; then
-                echo "Recent Forge commit hashes:"
-                printf '%s' "$recent" | jq -r '.data[].attributes.commit.hash' || true
-                echo "::error::No Forge deployment found for commit $COMMIT_SHA after 2 minutes"
-                exit 1
-              fi
-            fi
+      - name: Deploy over SSH (forced command on the droplet)
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          tar -czf - -C rel . | ssh -4 -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "forge@$DEPLOY_HOST" deploy
+          rm -f ~/.ssh/deploy_key
 
-            if [ -n "$id" ]; then
-              status=$(api "$base/$id" | jq -r '.data.attributes.status') || status=""
-              if [ "$status" != "$last" ] && [ -n "$status" ]; then
-                echo "status: $status"
-                last="$status"
-              fi
-              case "$status" in
-                finished)
-                  exit 0
-                  ;;
-                failed|failed-build|cancelled)
-                  echo "::group::Forge deployment output"
-                  api "$base/$id/log" | jq -r '.data.attributes.output' || true
-                  echo "::endgroup::"
-                  echo "::error::Forge deployment $id ended with status $status"
-                  exit 1
-                  ;;
-              esac
-            fi
-            sleep 5
-          done
-
-      # Final smoke test: require the site to answer 2xx (following
-      # redirects) once Forge reports the deploy finished.
       - name: Verify site is up
         env:
           SITE_URL: https://sprocket.jerome-arfouche.ca/
         run: |
           for attempt in $(seq 1 6); do
-            if curl -fsSL --max-time 10 -o /dev/null "$SITE_URL"; then
-              echo "$SITE_URL is up (attempt $attempt)"
-              exit 0
-            fi
-            echo "attempt $attempt failed, retrying in 15s"
-            sleep 15
+            curl -fsSL --max-time 10 -o /dev/null "$SITE_URL" && { echo "$SITE_URL is up"; exit 0; }
+            echo "attempt $attempt failed, retrying in 15s"; sleep 15
           done
-          echo "::error::$SITE_URL did not respond with 2xx after deploy"
-          exit 1
+          echo "::error::$SITE_URL did not respond after deploy"; exit 1

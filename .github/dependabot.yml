@@ -5,7 +5,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # Every merge to main triggers a Forge deploy (ci.yml), so batch the
+    # Every merge to main triggers a deploy (ci.yml), so batch the
     # routine bumps into one PR = one deploy. Major bumps stay individual.
     groups:
       npm-minor-patch:
@@ -26,3 +26,9 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # Keeps the SHA-pinned actions in .github/workflows/*.yml current.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

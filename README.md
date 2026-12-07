@@ -102,7 +102,7 @@ sprocket/
 │   ├── fix-segment-effort-ids.ts ← One-off cleanup of segment-effort ids stored with lost precision
 │   └── check-new-publishers.mjs ← CI supply-chain check for newly published dependency versions
 ├── daemons/                    ← Go: Mac-side Zwift daemons (see Local Zwift daemons)
-├── infra/                      ← Forge deploy script, nginx/supervisor/psql configs, zwift-workout-mirror / zwift-ride-uploader launchd plists
+├── infra/                      ← deploy settings, secret key names, nginx/supervisor/psql/cron configs, zwift-workout-mirror / zwift-ride-uploader launchd plists
 ├── drizzle/                    ← Auto-generated migration SQL files
 ├── drizzle.config.ts
 ├── nuxt.config.ts
@@ -529,7 +529,7 @@ NUXT_ZWIFT_SYNC_TOKEN=<token A>
 NUXT_ZWIFT_ACTIVITY_TOKEN=<token B>
 ```
 
-The activity upload needs `client_max_body_size 8m` (already in `infra/nginx.conf`; deploy it, or add it to the Forge site's nginx config).
+The activity upload needs `client_max_body_size 8m` (already in `infra/nginx.conf`; install it on the server).
 
 ### 2. Local prerequisites
 
@@ -706,7 +706,7 @@ curl -i $URL/api/zwift/sync/manifest -H "Authorization: Bearer $ZWIFT_SYNC_TOKEN
 
 ```bash
 # Raw FIT files received (dir = NUXT_FIT_STORAGE_DIR)
-ls -lt /home/forge/sprocket.jerome-arfouche.ca/storage/fit-files | head
+ls -lt /home/forge/sprocket/storage/fit-files | head
 
 # App logs for these events (structured JSON in production)
 grep -E 'zwift\.activity_|workouts\.ingest_' <app log> | tail -50
