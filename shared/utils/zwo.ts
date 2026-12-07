@@ -646,9 +646,12 @@ export const HALFWAY_MESSAGES = [
   'Downhill from here, hold that power!',
 ]
 
+/** Fraction of FTP: the bottom of sweet spot. */
+const HALFWAY_MIN_POWER = 0.88
+
 /**
  * One encouraging cue at the midpoint of every steady block or interval rep
- * longer than 90 s at 95% FTP or above, rotating through `HALFWAY_MESSAGES`.
+ * longer than 90 s at sweet spot (88% FTP) or above, rotating through `HALFWAY_MESSAGES`.
  * Ramps (warmup/cooldown) are skipped.
  */
 export function halfwayCues(blocks: readonly ZwoBlock[]): ZwoTimelineEvent[] {
@@ -656,7 +659,7 @@ export function halfwayCues(blocks: readonly ZwoBlock[]): ZwoTimelineEvent[] {
   let cursor = 0
   for (const seg of zwoSegments(blocks)) {
     const type = blocks[seg.blockIndex]!.type
-    if ((type === 'steady' || type === 'interval') && seg.duration > 90 && seg.powerStart >= 0.95) {
+    if ((type === 'steady' || type === 'interval') && seg.duration > 90 && seg.powerStart >= HALFWAY_MIN_POWER) {
       events.push({
         at: cursor + Math.round(seg.duration / 2),
         text: HALFWAY_MESSAGES[events.length % HALFWAY_MESSAGES.length]!,
