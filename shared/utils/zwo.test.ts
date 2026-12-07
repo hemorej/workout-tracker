@@ -183,14 +183,14 @@ test('cadence can be left out of the file, and FlatRoad is not added', () => {
   assert.equal(out.match(/FlatRoad/g)?.length, 1) // only the FreeRide's own
 })
 
-test('halfway cues only on efforts over 90 s at 95% FTP or above', () => {
+test('halfway cues only on efforts over 90 s at 88% FTP or above', () => {
   const steady = (duration: number, power: number) => ({ type: 'steady' as const, duration, power, cadence: null })
   const cues = halfwayCues([
     // a flat 'warmup' is still a ramp block: no cue
     { type: 'warmup', duration: 120, powerStart: 1, powerEnd: 1, cadence: null },
     steady(90, 1.1),
-    steady(300, 0.95),
-    steady(300, 0.94),
+    steady(300, 0.88),
+    steady(300, 0.87),
     { type: 'interval', reps: 2, onDuration: 120, onPower: 1.1, onCadence: null, offDuration: 100, offPower: 0.5, offCadence: null },
   ])
   assert.deepEqual(cues.map(c => c.at), [360, 870, 1090])
