@@ -53,7 +53,7 @@ async function handleLogin() {
       <!-- Mark + wordmark -->
       <div class="flex items-center gap-3.5">
         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/[0.18]">
-          <BikeLogo :size="27" class="text-white [stroke-width:2.8]" />
+          <BikeLogo :size="27" class="text-white" />
         </div>
         <span class="text-[26px] font-extrabold tracking-[-0.02em] text-white">Sprocket</span>
       </div>

@@ -351,6 +351,7 @@ export default defineNuxtConfig({
     routeRules: {
         '/favicon.svg': { headers: { 'cache-control': 'public, max-age=604800' } },
         '/apple-touch-icon.png': { headers: { 'cache-control': 'public, max-age=604800' } },
+        '/logo-mark.png': { headers: { 'cache-control': 'public, max-age=604800' } },
         '/site.webmanifest': { headers: { 'cache-control': 'public, max-age=604800' } },
     },
 
