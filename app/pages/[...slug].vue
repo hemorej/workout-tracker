@@ -13,7 +13,7 @@ useHead({ title: 'Page Not Found' })
 <template>
   <div class="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#fafaf9] px-6 text-center">
     <div class="flex h-14 w-14 items-center justify-center rounded-xl bg-orange-600/[0.1]">
-      <BikeLogo :size="27" class="text-orange-600 [stroke-width:2.8]" />
+      <BikeLogo :size="27" class="text-orange-600" />
     </div>
 
     <div class="space-y-1.5">

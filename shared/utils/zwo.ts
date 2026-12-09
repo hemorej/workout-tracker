@@ -635,6 +635,60 @@ export function attachTextEvents(blocks: readonly ZwoBlock[], events: readonly Z
   return out
 }
 
+/**
+ * Re-times events after a block edit so each stays with its block (matched by
+ * `id`) and, for intervals, its on/off phase. A cue at a phase's midpoint stays
+ * at the midpoint when the duration changes. Cues whose block or rep was
+ * removed are dropped.
+ */
+export function retimeTextEvents<E extends { at: number }>(
+  before: readonly (ZwoBlock & { id: number })[],
+  after: readonly (ZwoBlock & { id: number })[],
+  events: readonly E[],
+): E[] {
+  const place = (blocks: typeof before) => {
+    let cursor = 0
+    return blocks.map((block) => {
+      const start = cursor
+      cursor += blockTotalSeconds(block)
+      return { block, start, end: cursor }
+    })
+  }
+  const oldPlaces = place(before)
+  const newPlaces = new Map(place(after).map(p => [p.block.id, p]))
+
+  const out: E[] = []
+  for (const ev of events) {
+    const from = oldPlaces.find(p => ev.at < p.end) ?? oldPlaces[oldPlaces.length - 1]
+    if (!from) {
+      out.push(ev)
+      continue
+    }
+    const to = newPlaces.get(from.block.id)
+    if (!to) continue
+
+    let offset = ev.at - from.start
+    const oldSegs = zwoSegments([from.block])
+    let k = 0
+    while (k < oldSegs.length && offset >= oldSegs[k]!.duration) offset -= oldSegs[k++]!.duration
+    // Past the end of the workout: keep the same distance from the block start.
+    if (k === oldSegs.length) {
+      out.push({ ...ev, at: to.start + (ev.at - from.start) })
+      continue
+    }
+
+    const newSegs = zwoSegments([to.block])
+    const seg = newSegs[k]
+    if (!seg) continue
+    const within = offset === Math.round(oldSegs[k]!.duration / 2)
+      ? Math.round(seg.duration / 2)
+      : Math.min(offset, Math.max(0, seg.duration - 1))
+    const segStart = newSegs.slice(0, k).reduce((sum, s) => sum + s.duration, 0)
+    out.push({ ...ev, at: to.start + segStart + within })
+  }
+  return out.sort((a, b) => a.at - b.at)
+}
+
 // ── Coach cues ───────────────────────────────────────────────────────────
 
 export const HALFWAY_MESSAGES = [

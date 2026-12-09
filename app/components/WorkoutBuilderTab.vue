@@ -386,10 +386,17 @@ function bumpPower(id: number, field: string, delta: number) {
   if (isPowerDraft(id, field)) powerDraft.value = null
 }
 
+/** Runs an edit that can shift block timing, keeping text events with their blocks. */
+function editTiming(edit: () => void) {
+  const before = blocks.value.map(b => ({ ...b }))
+  edit()
+  events.value = retimeTextEvents(before, blocks.value, events.value)
+}
+
 function bumpDuration(id: number, field: string, delta: number) {
   const b = blocks.value.find(x => x.id === id) as Record<string, unknown> | undefined
   if (!b) return
-  b[field] = Math.max(5, ((b[field] as number) || 0) + delta)
+  editTiming(() => { b[field] = Math.max(5, ((b[field] as number) || 0) + delta) })
   if (isHmsDraft(id, field)) hmsDraft.value = null
 }
 
@@ -444,7 +451,7 @@ function onHmsCommit(id: number, field: string) {
   const { h, m, s } = hmsDraft.value!
   const total = h * 3600 + m * 60 + s
   const b = blocks.value.find(x => x.id === id) as Record<string, unknown> | undefined
-  if (b) b[field] = total > 0 ? Math.max(5, total) : 30
+  if (b) editTiming(() => { b[field] = total > 0 ? Math.max(5, total) : 30 })
   hmsDraft.value = null
 }
 
@@ -488,7 +495,7 @@ function onPowerCommit(id: number, field: string) {
 function bumpReps(id: number, delta: number) {
   const b = blocks.value.find(x => x.id === id)
   if (!b || b.type !== 'interval') return
-  b.reps = Math.max(1, Math.min(50, b.reps + delta))
+  editTiming(() => { b.reps = Math.max(1, Math.min(50, b.reps + delta)) })
 }
 
 function moveBlock(id: number, dir: -1 | 1) {
@@ -498,7 +505,7 @@ function moveBlock(id: number, dir: -1 | 1) {
   const arr = [...blocks.value]
   const [item] = arr.splice(idx, 1)
   arr.splice(newIdx, 0, item!)
-  blocks.value = arr
+  editTiming(() => { blocks.value = arr })
 }
 
 function duplicateBlock(id: number) {
@@ -507,13 +514,13 @@ function duplicateBlock(id: number) {
   const copy = { ...blocks.value[idx]!, id: nextId.value }
   const arr = [...blocks.value]
   arr.splice(idx + 1, 0, copy)
-  blocks.value = arr
+  editTiming(() => { blocks.value = arr })
   nextId.value += 1
   selectedId.value = copy.id
 }
 
 function deleteBlock(id: number) {
-  blocks.value = blocks.value.filter(b => b.id !== id)
+  editTiming(() => { blocks.value = blocks.value.filter(b => b.id !== id) })
   if (selectedId.value === id) selectedId.value = null
 }
 
