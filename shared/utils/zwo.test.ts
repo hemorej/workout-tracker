@@ -15,6 +15,7 @@ import {
   attachTextEvents,
   FREERIDE_IF,
   halfwayCues,
+  retimeTextEvents,
   ZWO_LIMITS,
   type ZwoWorkout,
 } from './zwo.ts'
@@ -195,4 +196,19 @@ test('halfway cues only on efforts over 90 s at 88% FTP or above', () => {
   ])
   assert.deepEqual(cues.map(c => c.at), [360, 870, 1090])
   assert.notEqual(cues[0]!.text, cues[1]!.text)
+})
+
+test('text events follow their blocks through edits', () => {
+  const steady = { id: 1, type: 'steady' as const, duration: 600, power: 0.7, cadence: null }
+  const interval = { id: 2, type: 'interval' as const, reps: 2, onDuration: 360, onPower: 0.99, onCadence: null, offDuration: 180, offPower: 0.5, offCadence: null }
+  const before = [steady, interval]
+  // midpoints of both reps, plus a cue 10 s into the first recovery
+  const events = [{ at: 780 }, { at: 970 }, { at: 1320 }]
+  const at = (after: Parameters<typeof retimeTextEvents>[1]) => retimeTextEvents(before, after, events).map(e => e.at)
+
+  assert.deepEqual(at([{ ...steady, duration: 360 }, interval]), [540, 730, 1080])
+  assert.deepEqual(at([interval, steady]), [180, 370, 720])
+  assert.deepEqual(at([steady, { ...interval, onDuration: 480 }]), [840, 1090, 1500])
+  assert.deepEqual(at([steady, { ...interval, reps: 1 }]), [780, 970])
+  assert.deepEqual(at([steady]), [])
 })
