@@ -11,7 +11,7 @@ everything specific to this app. Facts as of 2026-10-23.
 | Domain | `sprocket.jerome-arfouche.ca` (`www.` → apex, port 80 → https) |
 | Stack | Nuxt 4 / Nitro (`node server/index.mjs`) behind nginx, PostgreSQL (`sprocketdb`) |
 | Process | supervisor program `daemon-912439`, `user=forge`, **port 8000**, log `/home/forge/.forge/daemon-912439.log` |
-| Site root | `/home/forge/sprocket/current/` → `releases/<id>/`, 4 releases kept; nginx serves `current/.output/public` and proxies the rest to `0.0.0.0:8000` |
+| Site root | `/home/forge/sprocket/current/` → `releases/<id>/`, 4 releases kept; nginx serves `current/.output/public` and proxies the rest to `127.0.0.1:8000` |
 | TLS | Let's Encrypt via certbot (webroot `/home/forge/.letsencrypt`), renewed by `certbot.timer`; certificate in `/etc/letsencrypt/live/sprocket.jerome-arfouche.ca/` |
 | Node | 26.x (`package.json` engines, CI, and the server's v26.12.1) |
 
@@ -67,7 +67,7 @@ app gets them only through their `NUXT_` names, so a new `runtimeConfig` value n
 ## nginx
 
 `nginx.conf` is self-contained (no Forge includes). It sets `client_max_body_size 8m` (Zwift FIT uploads), serves
-`/_nuxt/` with `gzip_static` and `expires 1y; immutable`, and proxies the rest to `0.0.0.0:8000`. Shared pieces come
+`/_nuxt/` with `gzip_static` and `expires 1y; immutable`, and proxies the rest to `127.0.0.1:8000`. Shared pieces come
 from `~/Code/util/infra/nginx/` (`snippets/bot-mitigation.conf`, `snippets/http-redirect.conf`, the `sprocket_api`
 zone — commented out). The error log keeps its old name, `/var/log/nginx/3264841-error.log`, for Vector and logrotate.
 
