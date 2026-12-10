@@ -32,16 +32,7 @@ export default defineNuxtConfig({
         '@nuxt/ui',
         'nuxt-auth-utils',
         '@pinia/nuxt',
-        '@sentry/nuxt/module',
     ],
-
-    // Error reporting through the Sentry SDK (Better Stack accepts its protocol).
-    // Runtime init is in sentry.{client,server}.config.ts and does nothing without a DSN.
-    sentry: {
-        // No sourcemap upload, and no build-time rewriting of dependencies (it broke `pg`).
-        sourcemaps: { disable: true },
-        buildTimeInstrumentation: false,
-    },
 
     // No sourcemaps in production builds. The Vite SSR build otherwise emits maps
     // for every chunk, which Nitro's rollup pass then re-reads.
@@ -102,10 +93,7 @@ export default defineNuxtConfig({
      *   NUXT_ZWIFT_ACTIVITY_TOKEN → runtimeConfig.zwiftActivityToken
      */
     runtimeConfig: {
-        // A DSN is write-only by design; the browser SDK needs it.
-        // Override at runtime with NUXT_PUBLIC_SENTRY_DSN.
         public: {
-            sentry: { dsn: process.env.SENTRY_DSN },
             // Write cadence targets into downloaded .zwo files.
             // Override at runtime with NUXT_PUBLIC_ZWO_CADENCE.
             zwoCadence: process.env.NUXT_PUBLIC_ZWO_CADENCE === 'true',
