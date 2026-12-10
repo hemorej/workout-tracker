@@ -51,7 +51,7 @@ sprocket/
 │   │   ├── WorkoutFitOverlay.vue ← "Brief ride stats" popup (power, time-in-zone, laps) for workouts with FIT data
 │   │   ├── AddWorkoutModal.vue ← Log/edit workout form; prefilled by the completed-workout picker
 │   │   ├── UserSettingsModal.vue ← Edit weight + training plan
-│   │   ├── BikeLogo / BikeSpinner.vue ← Brand mark / loading spinner
+│   │   ├── BikeLogo / BikeSpinner.vue ← Brand mark / loading spinner (same road-bike geometry as public/favicon.svg)
 │   │   └── Flame / Mountain / Intervals / FreeRide / TextEvent / ZoneIcon.vue ← Custom glyphs Heroicons lacks
 │   ├── stores/
 │   │   ├── auth.ts             ← Login, logout actions
@@ -767,7 +767,7 @@ Planned workouts are stored in the `planned_workouts` table, separately from log
 ## Design conventions
 
 - **Fonts are self-hosted.** Hanken Grotesk, Archivo and Instrument Serif are vendored via `@fontsource` packages and declared with `@font-face` in `app/assets/css/main.css`; `nuxt.config.ts` disables `@nuxt/fonts` remote providers for them. No request ever goes to Google Fonts or another font CDN.
-- **Icons are Heroicons** (`i-heroicons-*`). Nuxt UI's built-in component icons are remapped from Lucide to Heroicons via `appConfig.ui.icons`. A few custom SVG components cover glyphs Heroicons lacks (flame, mountain, intervals, bike logo). Some older components still hand-inline SVGs — prefer `<UIcon>` for new work.
+- **Icons are Heroicons** (`i-heroicons-*`). Nuxt UI's built-in component icons are remapped from Lucide to Heroicons via `appConfig.ui.icons`. A few custom SVG components cover glyphs Heroicons lacks (flame, mountain, intervals, bike logo). The app icons in `public/` are the same orange road bike: `favicon.svg` (transparent) plus `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` (off-white background for home screens). After changing the artwork, bump the `?v=` query on their links in `nuxt.config.ts` and `public/site.webmanifest`. Some older components still hand-inline SVGs — prefer `<UIcon>` for new work.
 - **Theme:** orange primary, stone neutral. See `CLAUDE.md` for the full conventions.
 
 ---
