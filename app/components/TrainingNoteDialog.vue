@@ -3,7 +3,7 @@
  * Plan-note editor for a day. The text is a local buffer, so Cancel discards
  * it; nothing is saved until Save (or Clear note).
  */
-const props = defineProps<{ date: string, initial: string, hasSavedNote: boolean }>()
+const props = defineProps<{ date: string, initial: string }>()
 const emit = defineEmits<{ save: [notes: string | null], close: [] }>()
 
 const text = ref(props.initial)
@@ -35,7 +35,7 @@ const rows = computed(() => Math.min(12, Math.max(4, Math.ceil(text.value.length
           class="note-scroll w-full resize-none overflow-y-auto rounded-lg border border-stone-200 p-3 text-sm text-stone-700 placeholder-stone-300 outline-none focus:border-stone-400"
         />
         <div class="mt-4 flex items-center justify-between gap-3">
-          <button v-if="hasSavedNote" type="button" class="cursor-pointer text-sm text-stone-400 hover:text-red-600" @click="emit('save', null)">Clear note</button>
+          <button v-if="initial" type="button" class="cursor-pointer text-sm text-stone-400 hover:text-red-600" @click="emit('save', null)">Clear note</button>
           <div v-else />
           <div class="flex gap-3">
             <button class="cursor-pointer text-sm text-stone-400 hover:text-stone-600" @click="emit('close')">Cancel</button>

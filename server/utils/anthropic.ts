@@ -1,10 +1,9 @@
 /**
  * Anthropic Messages API access for the AI coach (server/api/coach/*) and the
- * structured-output schemas for its four calls:
- *   - `generateCoachWorkout`      — one structured workout + fuelling guide
- *   - `generateCoachFuellingGuide`— fuelling guide only
- *   - `generateCoachPlan`         — 1–4 weeks of planned workouts
- *   - `extractBlockProgression`   — weekly TSS targets parsed from the plan text
+ * structured-output schemas for its three calls:
+ *   - `generateCoachWorkout`    — one structured workout
+ *   - `generateCoachPlan`       — 1–4 weeks of planned workouts
+ *   - `extractBlockProgression` — weekly TSS targets parsed from the plan text
  *
  * This talks to `POST /v1/messages` directly with `fetch` rather than through
  * `@anthropic-ai/sdk`. The route only ever makes one kind of call — a single
@@ -101,19 +100,9 @@ export const CoachWorkoutSchema = z.object({
   name: z.string().describe('short workout title, e.g. "3x10min Sweet Spot"'),
   blocks: z.array(z.discriminatedUnion('type', [RampBlockSchema, SteadyBlockSchema, IntervalBlockSchema]))
     .describe('ordered list of workout blocks — warmup first, cooldown last'),
-  fuellingGuide: z.string().describe('pre-ride, during-ride, and post-ride fuelling guidance specific to this workout (session carb totals and timing; no generic hourly rates, fluid volumes or electrolyte advice), as one short paragraph separated by blank lines (one per phase, each starting with a "Pre-ride:"/"During:"/"Post-ride:" label)'),
 })
 
 export type CoachWorkout = z.infer<typeof CoachWorkoutSchema>
-
-/** Fuelling-only response — used by the Training tab's "fuelling guidelines
- *  only" row action, which doesn't need (and shouldn't pay the token cost of)
- *  a full block structure. */
-export const FuellingGuideSchema = z.object({
-  fuellingGuide: z.string().describe('pre-ride, during-ride, and post-ride fuelling guidance specific to this workout (session carb totals and timing; no generic hourly rates, fluid volumes or electrolyte advice), as one short paragraph separated by blank lines (one per phase, each starting with a "Pre-ride:"/"During:"/"Post-ride:" label)'),
-})
-
-export type FuellingGuide = z.infer<typeof FuellingGuideSchema>
 
 /** Shared JSON-Schema fragment for the nullable cadence fields below. */
 const cadence = {
@@ -131,7 +120,7 @@ const cadence = {
 const COACH_WORKOUT_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'blocks', 'fuellingGuide'],
+  required: ['name', 'blocks'],
   properties: {
     name: { type: 'string', description: 'short workout title, e.g. "3x10min Sweet Spot"' },
     blocks: {
@@ -180,23 +169,6 @@ const COACH_WORKOUT_JSON_SCHEMA = {
         ],
       },
     },
-    fuellingGuide: {
-      type: 'string',
-      description: 'pre-ride, during-ride, and post-ride fuelling guidance specific to this workout (session carb totals and timing; no generic hourly rates, fluid volumes or electrolyte advice), as one short paragraph separated by blank lines (one per phase, each starting with a "Pre-ride:"/"During:"/"Post-ride:" label)',
-    },
-  },
-} as const
-
-/** Wire schema for `FuellingGuideSchema` (see COACH_WORKOUT_JSON_SCHEMA). */
-const FUELLING_GUIDE_JSON_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['fuellingGuide'],
-  properties: {
-    fuellingGuide: {
-      type: 'string',
-      description: 'pre-ride, during-ride, and post-ride fuelling guidance specific to this workout (session carb totals and timing; no generic hourly rates, fluid volumes or electrolyte advice), as one short paragraph separated by blank lines (one per phase, each starting with a "Pre-ride:"/"During:"/"Post-ride:" label)',
-    },
   },
 } as const
 
@@ -205,7 +177,7 @@ const FUELLING_GUIDE_JSON_SCHEMA = {
  * throws — `AnthropicTransientError` for something the caller may retry, a
  * plain `Error` for anything terminal (bad request, refusal, truncation,
  * schema mismatch). Never returns a partial result. Generic over the
- * response shape so it serves both the full-workout and fuelling-only calls.
+ * response shape so it serves every coach call.
  */
 async function streamStructuredRequest<T>(apiKey: string, body: string, schema: z.ZodType<T>): Promise<T> {
   const controller = new AbortController()
@@ -331,8 +303,7 @@ async function streamStructuredRequest<T>(apiKey: string, body: string, schema: 
 }
 
 /** Retries `run` on transient failures with backoff; a terminal failure (or
- *  exhausted retries) throws. Shared by the full-workout and fuelling-only
- *  generators below. */
+ *  exhausted retries) throws. Shared by the generators below. */
 async function withCoachRetries<T>(run: () => Promise<T>): Promise<T> {
   let lastErr: unknown
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
@@ -365,7 +336,7 @@ function requireApiKey(): string {
 }
 
 /**
- * Generate a full workout (structured blocks + fuelling guide). `systemBlocks`
+ * Generate a workout as structured blocks. `systemBlocks`
  * is the assembled `system` prompt (training plan + coach instructions, built
  * by the route); `userText` is the single user turn.
  */
@@ -385,30 +356,6 @@ export async function generateCoachWorkout(
   })
 
   return withCoachRetries(() => streamStructuredRequest(apiKey, body, CoachWorkoutSchema))
-}
-
-/**
- * Generate the fuelling guide only, skipping the block structure entirely —
- * used by the Training tab's "fuelling guidelines only" row action. Same
- * request shape as `generateCoachWorkout`, just a smaller schema and token
- * budget.
- */
-export async function generateCoachFuellingGuide(
-  systemBlocks: AnthropicSystemBlock[],
-  userText: string,
-): Promise<FuellingGuide> {
-  const apiKey = requireApiKey()
-
-  const body = JSON.stringify({
-    model: MODEL,
-    max_tokens: 1024,
-    stream: true,
-    system: systemBlocks,
-    messages: [{ role: 'user', content: userText }],
-    output_config: { format: { type: 'json_schema', schema: FUELLING_GUIDE_JSON_SCHEMA } },
-  })
-
-  return withCoachRetries(() => streamStructuredRequest(apiKey, body, FuellingGuideSchema))
 }
 
 /** Valid `planned_workouts.type` values (also the Training tab's zone badges). */

@@ -10,7 +10,6 @@ const props = defineProps<{
   day: TrainingDay
   /** TSB at the end of the day (projected when the draft is previewed). */
   tsb: number
-  fuellingLoading?: boolean
   /** Suggest-plan preview: nothing can be opened or changed. */
   readonly?: boolean
 }>()
@@ -69,7 +68,7 @@ const secondaryClass = computed(() => [
 ])
 
 const open = () => emit('details', props.day.date)
-const act = (type: 'mark-completed' | 'add-workout' | 'fuelling' | 'build-workout') => emit('action', { type, date: props.day.date })
+const act = (type: 'mark-completed' | 'add-workout' | 'build-workout') => emit('action', { type, date: props.day.date })
 </script>
 
 <template>
@@ -132,28 +131,16 @@ const act = (type: 'mark-completed' | 'add-workout' | 'fuelling' | 'build-workou
       >More</button>
     </div>
 
-    <div v-if="state === 'planned'" class="flex gap-2">
-      <button
-        type="button"
-        class="inline-flex h-[46px] flex-1 items-center justify-center gap-1.5 rounded-[11px] border text-[15px] font-semibold disabled:opacity-50"
-        :class="today ? 'border-stone-700 text-sky-300' : 'border-stone-200 text-sky-700'"
-        :disabled="readonly || fuellingLoading"
-        @click="act('fuelling')"
-      >
-        <UIcon v-if="fuellingLoading" name="i-heroicons-arrow-path" class="size-4 animate-spin" />
-        <FlameIcon v-else class="size-4" />
-        Fuelling
-      </button>
-      <button
-        type="button"
-        class="inline-flex h-[46px] flex-[1.5] items-center justify-center gap-1.5 rounded-[11px] bg-orange-600 text-[15px] font-semibold text-white disabled:opacity-50"
-        :disabled="readonly"
-        @click="act('build-workout')"
-      >
-        <IntervalsIcon class="size-4" />
-        Build workout
-      </button>
-    </div>
+    <button
+      v-if="state === 'planned'"
+      type="button"
+      class="inline-flex h-[46px] items-center justify-center gap-1.5 rounded-[11px] bg-orange-600 text-[15px] font-semibold text-white disabled:opacity-50"
+      :disabled="readonly"
+      @click="act('build-workout')"
+    >
+      <IntervalsIcon class="size-4" />
+      Build workout
+    </button>
 
     <div class="grid grid-cols-2 gap-2">
       <template v-if="state === 'planned'">

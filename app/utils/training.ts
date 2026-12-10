@@ -222,8 +222,8 @@ export function notesSnippet(notes: string | null | undefined, query: string, ra
 /** Everything the day card (hover card / sheet) can ask the Training tab or page to do. */
 export type DayAction =
   | { type: 'open-fit' | 'edit' | 'reupload-fit' | 'refresh-ride' | 'delete-ride', day: TrainingDay }
-  | { type: 'mark-completed' | 'add-workout' | 'edit-note' | 'fuelling' | 'build-workout', date: string }
+  | { type: 'mark-completed' | 'add-workout' | 'edit-note' | 'build-workout', date: string }
   | { type: 'move', date: string, to: string }
 
 /** The DayActions TrainingTab doesn't handle itself — they need the page's modals and flows. */
-export type PageAction = Exclude<DayAction, { type: 'edit-note' | 'fuelling' | 'move' }>
+export type PageAction = Exclude<DayAction, { type: 'edit-note' | 'move' }>

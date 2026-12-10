@@ -119,9 +119,9 @@ function weekSummaryDurationLabel(mins: number | null) {
   return `${h}h ${m}m`
 }
 
-// ── Fuelling guide + save-to-planned-workout ────────────────────────────
+// ── Notes + save-to-planned-workout ──────────────────────────────────────
 
-const fuellingNotes = ref('')
+const planNotes = ref('')
 
 // Today's date as YYYY-MM-DD (local time) — matches the format planned_workouts
 // and the training log use elsewhere (see todayStr in [[tab]].vue).
@@ -143,7 +143,6 @@ const pendingWorkout = coach.consumePendingWorkout()
 if (pendingWorkout) {
   title.value = pendingWorkout.name
   if (pendingWorkout.date) saveDate.value = pendingWorkout.date
-  fuellingNotes.value = pendingWorkout.fuellingGuide
   blocks.value = pendingWorkout.blocks.map((b) => {
     const block = { ...b, id: nextId.value } as Block
     nextId.value += 1
@@ -197,7 +196,7 @@ async function writePlannedWorkout(date: string) {
         tss: totalTSS.value,
         durationMinutes: Math.round(totalDuration.value / 60),
         // Omitted when empty, so an existing note on that day is kept.
-        notes: fuellingNotes.value || undefined,
+        notes: planNotes.value || undefined,
       },
     })
     toast.add({ title: 'Saved to planned workout', color: 'success' })
@@ -1552,7 +1551,7 @@ function download() {
       </div>
     </div>
 
-    <!-- ── Week reminder + fuelling guide/save — even 50/50 split, divided
+    <!-- ── Week reminder + notes/save — even 50/50 split, divided
          by a thin vertical rule. Falls back to a single stacked column below
          `lg` (the builder tab itself is lg+ only, but the split still needs
          real width to avoid squeezing either side). -->
@@ -1583,12 +1582,13 @@ function download() {
       <div :class="currentWeekPlan.length ? 'lg:pl-6 space-y-3 mt-6 lg:mt-0' : 'space-y-3'">
         <div>
           <label class="block mb-[7px]" style="font: 600 12px 'Hanken Grotesk'; color: #78716c; letter-spacing: .04em; text-transform: uppercase;">
-            Fuelling guide
+            Notes
           </label>
           <textarea
-            v-model="fuellingNotes"
+            v-model="planNotes"
+            aria-label="Notes"
             rows="4"
-            placeholder="Optional — pre/during/post-ride fuelling notes"
+            placeholder="Optional — notes for this workout"
             class="w-full outline-none resize-y"
             style="font: 400 14px 'Hanken Grotesk'; color: #1c1917; border: 1.5px solid #e7e5e4; border-radius: 10px; padding: 12px 14px; background: #fff;"
           />
@@ -1628,7 +1628,7 @@ function download() {
     >
       <template #body>
         <p v-if="overwrite?.plan.notes" class="text-sm text-stone-600">
-          {{ fuellingNotes ? 'Its note will be replaced too.' : 'Its note will be kept.' }}
+          {{ planNotes ? 'Its note will be replaced too.' : 'Its note will be kept.' }}
         </p>
         <div class="mt-3 flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" @click="overwrite = null">Cancel</UButton>

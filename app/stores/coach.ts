@@ -26,7 +26,6 @@ export type CoachBlock = CoachRampBlock | CoachSteadyBlock | CoachIntervalBlock
 export interface CoachWorkout {
   name: string
   blocks: CoachBlock[]
-  fuellingGuide: string
 }
 
 /** A generated workout plus the day it was built for, if any. */

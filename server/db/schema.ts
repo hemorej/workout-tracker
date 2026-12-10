@@ -148,9 +148,9 @@ export const users = pgTable('users', {
   trainingPlan: text('training_plan'),
 
   /**
-   * Current body weight in kg, used for nutrition/hydration calculations
-   * in AI-generated fuelling guides. A single current value, not a
-   * per-workout history — update via the settings UI or SQL.
+   * Current body weight in kg, given to the AI coach and returned by the
+   * history API. A single current value, not a per-workout history — update
+   * via the settings UI or SQL.
    */
   weightKg: real('weight_kg'),
 

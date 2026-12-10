@@ -385,10 +385,9 @@ onMounted(() => {
 // ── Actions from the card ────────────────────────────────────────────────────
 
 const note = ref<{ date: string, initial: string } | null>(null)
-const fuellingDate = ref<string | null>(null)
 
-function openNote(date: string, initial?: string) {
-  note.value = { date, initial: initial ?? dayByDate.value.get(date)?.plan?.notes ?? '' }
+function openNote(date: string) {
+  note.value = { date, initial: dayByDate.value.get(date)?.plan?.notes ?? '' }
 }
 
 async function saveNote(notes: string | null) {
@@ -403,32 +402,7 @@ async function saveNote(notes: string | null) {
   }
 }
 
-/** Generates a fuelling guide and opens it in the note dialog to review and save — nothing persists until then. */
-async function buildFuelling(date: string) {
-  if (fuellingDate.value) return
-  fuellingDate.value = date
-  try {
-    const { fuellingGuide } = await $fetch<{ fuellingGuide: string }>('/api/coach/generate', {
-      method: 'POST',
-      query: { date, mode: 'fuelling' },
-    })
-    closeCard()
-    openNote(date, fuellingGuide)
-  }
-  catch {
-    toast.add({
-      title: "Couldn't generate a fuelling guide",
-      description: 'Make sure a training plan is set for your account, then try again.',
-      color: 'error',
-    })
-  }
-  finally {
-    fuellingDate.value = null
-  }
-}
-
 async function onAction(action: DayAction) {
-  if (action.type === 'fuelling') return buildFuelling(action.date)
   if (action.type === 'open-fit') {
     // Keep the card open (pinned) behind the ride-stats overlay.
     clearTimeout(closeTimer)
@@ -602,7 +576,6 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
         :suggest-label="suggestLabel"
         :has-older="training.hasOlder"
         :loading-older="training.isLoadingOlder"
-        :fuelling-loading-date="fuellingDate"
         :readonly="previewing"
         @older="pagerOlder"
         @newer="pagerNewer"
@@ -653,7 +626,6 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
             :day="cardDay"
             :metrics="metricsFor(cardDay)"
             :pinned="pinned"
-            :fuelling-loading="fuellingDate === cardDay.date"
             :refreshing-ride-id="refreshingRideId"
             @action="onAction"
           />
@@ -678,7 +650,6 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
             :day="cardDay"
             :metrics="metricsFor(cardDay)"
             touch
-            :fuelling-loading="fuellingDate === cardDay.date"
             :refreshing-ride-id="refreshingRideId"
             @action="onAction"
           />
@@ -690,7 +661,6 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
       v-if="note"
       :date="note.date"
       :initial="note.initial"
-      :has-saved-note="!!dayByDate.get(note.date)?.plan?.notes"
       @save="saveNote"
       @close="note = null"
     />
