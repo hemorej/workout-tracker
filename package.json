@@ -50,7 +50,6 @@
         "zwift-data": "^2.1.2"
     },
     "dependencies": {
-        "@internationalized/date": "^3.12.4",
-        "@sentry/nuxt": "^11.23.0"
+        "@internationalized/date": "^3.12.4"
     }
 }

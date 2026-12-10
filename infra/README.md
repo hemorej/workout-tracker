@@ -69,7 +69,7 @@ app gets them only through their `NUXT_` names, so a new `runtimeConfig` value n
 `nginx.conf` is self-contained (no Forge includes). It sets `client_max_body_size 8m` (Zwift FIT uploads), serves
 `/_nuxt/` with `gzip_static` and `expires 1y; immutable`, and proxies the rest to `127.0.0.1:8000`. Shared pieces come
 from `~/Code/util/infra/nginx/` (`snippets/bot-mitigation.conf`, `snippets/http-redirect.conf`, the `sprocket_api`
-zone — commented out). The error log keeps its old name, `/var/log/nginx/3264841-error.log`, for Vector and logrotate.
+zone — commented out). The error log keeps its old name, `/var/log/nginx/3264841-error.log`, for logrotate.
 
 ## TLS (certbot)
 
@@ -84,7 +84,7 @@ HSTS is on droplet-wide, so an expired certificate locks visitors out: watch the
 ## Scheduled jobs
 
 `segment reconcile`, daily at 04:00 from the `forge` crontab (see `crontab`): POSTs to `/api/segments/reconcile` with
-`NUXT_SEGMENTS_SYNC_TOKEN` from `.env`, then pings the Better Stack heartbeat (`SEGMENTS_HEARTBEAT_URL`).
+`NUXT_SEGMENTS_SYNC_TOKEN` from `.env`, then pings the heartbeat (`SEGMENTS_HEARTBEAT_URL`).
 
 ## Things to check
 
