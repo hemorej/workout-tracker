@@ -19,7 +19,6 @@ const props = defineProps<{
   suggestLabel: (monday: string) => string | null
   hasOlder: boolean
   loadingOlder: boolean
-  fuellingLoadingDate: string | null
   /** Suggest-plan preview: browsing only. */
   readonly?: boolean
 }>()
@@ -198,7 +197,6 @@ const NAME_CLASS = {
         :key="selectedDay.date"
         :day="selectedDay"
         :tsb="tsbByDate?.[selectedDay.date]?.tsb ?? selectedDay.metrics.tsb"
-        :fuelling-loading="fuellingLoadingDate === selectedDay.date"
         :readonly="readonly"
         @details="date => emit('details', date)"
         @action="a => emit('action', a)"

@@ -245,7 +245,7 @@ INSERT INTO users (email, username, password_hash) VALUES ('you@example.com', 'y
 | `initial_ctl` | integer | Seed CTL before first workout (default 0) |
 | `initial_atl` | integer | Seed ATL before first workout (default 0) |
 | `training_plan` | text | Optional free-text plan, context for the AI coach |
-| `weight_kg` | real | Optional current weight, used in AI fuelling guides |
+| `weight_kg` | real | Optional current weight, used by the AI coach and History |
 | `created_at` | timestamptz | Default: now() |
 
 Set `initial_ctl` and `initial_atl` to seed the rolling averages from a realistic baseline rather than zero:
@@ -300,7 +300,7 @@ Every ride's full power curve (all 14 durations), with the same columns and uniq
 | `type` | text | Training zone: `zone2`, `zone4`, `zone5`, `zone6`, `rest`, `outdoor` |
 | `tss` | integer | Optional planned TSS |
 | `duration_minutes` | integer | Optional planned duration |
-| `notes` | text | Optional note (also holds generated fuelling guides) |
+| `notes` | text | Optional note |
 | `created_at` | timestamptz | Default: now() |
 
 ### `tracked_segments` / `segment_efforts`
@@ -390,7 +390,7 @@ All routes require a valid session cookie except `/api/auth/login`, `/api/auth/r
 | GET | `/api/wahoo/by-date?date=YYYY-MM-DD` | Wahoo workout for that day + parsed FIT metrics |
 | POST | `/api/fit/upload` | Manual FIT upload (multipart), indoor/Zwift branch |
 | POST | `/api/wahoo/webhook` | Wahoo workout-summary webhook — **public**, shared-secret auth (`NUXT_WAHOO_WEBHOOK_TOKEN`) |
-| POST | `/api/coach/generate` | AI coach: structured workout + fuelling guide for a planned day (`?date=`, `?mode=fuelling` for the guide only) |
+| POST | `/api/coach/generate` | AI coach: structured workout for a planned day (`?date=`) |
 | POST | `/api/coach/generate-plan` | AI coach: suggest 1–4 weeks of planned workouts (writes nothing) |
 | GET | `/api/coach/block-progression` | Weekly TSS progression of the training block, parsed from the stored plan |
 | GET | `/api/segments` | Starred segments with their top-5 efforts |
@@ -756,7 +756,7 @@ One Monday–Sunday week grid shows each day's plan until it is ridden, then the
 - **Live projections** — CTL and TSB are recomputed locally from planned TSS, without waiting for a reload.
 - **Past and ridden days** — plans are read-only; the logged ride shows actual TSS, duration and historical metrics.
 - **Search** — text and filters over the whole history, mirrored to the URL, with grid or list results.
-- **AI actions** — build a complete workout for a day (hands off to the Workout builder) or generate a fuelling guide into the day's note.
+- **AI actions** — build a complete workout for a day (hands off to the Workout builder).
 - **Suggest plan** — generate 1–4 weeks as a preview overlay (block position detected from `w1:`-style names or weekly TSS), then Apply (with an overwrite prompt) or Undo.
 - **Today's events** — a link opens today's Zwift climb-portal rotation and upcoming TT/crit races.
 

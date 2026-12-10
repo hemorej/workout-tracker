@@ -150,14 +150,6 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
         <span
           role="button"
           tabindex="0"
-          aria-label="Fuelling guidelines"
-          class="inline-flex h-[26px] w-7 cursor-pointer items-center justify-center rounded-[7px] border border-stone-700 text-sky-300 hover:border-stone-600 hover:bg-white/5"
-          @click.stop="emit('action', { type: 'fuelling', date: day.date })"
-          @keydown.enter.stop.prevent="emit('action', { type: 'fuelling', date: day.date })"
-        ><FlameIcon class="size-[13px]" /></span>
-        <span
-          role="button"
-          tabindex="0"
           class="inline-flex h-[26px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-[7px] bg-orange-600 text-[12px] font-semibold text-white hover:bg-orange-700"
           @click.stop="emit('action', { type: 'build-workout', date: day.date })"
           @keydown.enter.stop.prevent="emit('action', { type: 'build-workout', date: day.date })"

@@ -3,7 +3,7 @@
  *
  * Calls the Anthropic Messages API with the user's stored training plan,
  * current FTP, and current weight, and returns a structured workout
- * (matching WorkoutBuilderTab.vue's Block union) plus a fuelling guide.
+ * (matching WorkoutBuilderTab.vue's Block union).
  *
  * Streamed request, collected server-side into a single structured response
  * (see server/utils/anthropic.ts). The stream is only used so the timeout
@@ -13,28 +13,18 @@
  * plan, upstream timeout, exhausted retries, refusal, schema mismatch)
  * collapses to a single error response; nothing partial is ever returned.
  *
- * Query params (both optional):
- *  - `date` (YYYY-MM-DD) — the planned day to build for. Defaults to today.
+ * Query params:
+ *  - `date` (YYYY-MM-DD, optional) — the planned day to build for. Defaults to today.
  *    Used by both the Training Log's "Auto" button (today only) and the
  *    Training tab's per-row build actions (any planned day).
- *  - `mode` — `'full'` (default) returns a complete workout (blocks + fuelling
- *    guide). `'fuelling'` skips the block structure and returns only the
- *    fuelling guide, for the Training tab's fuelling-only row action.
  */
 
 import { eq, and } from 'drizzle-orm'
 import { users, plannedWorkouts } from '../../db/schema'
 import { useDB } from '../../db'
-import { generateCoachWorkout, generateCoachFuellingGuide, type AnthropicSystemBlock } from '../../utils/anthropic'
+import { generateCoachWorkout, type AnthropicSystemBlock } from '../../utils/anthropic'
 
 const FALLBACK_WEIGHT_KG = 68
-
-/** Applies to every paragraph of the fuelling guide — keep it specific to this session. */
-const FUELLING_GUIDANCE
-  = ' Keep every paragraph specific to this session: give the total carbs for its duration and intensity, the '
-    + 'source (e.g. drink mix or gel with water), and when to take them relative to the key efforts. Do not '
-    + 'state generic per-hour carb rates, fluid volumes (ml/h), electrolyte or sodium advice, or general '
-    + 'nutrition principles.'
 
 function isValidDateParam(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -45,7 +35,6 @@ export default defineEventHandler(async (event) => {
 
   const query = getQuery(event)
   const targetDate = isValidDateParam(query.date) ? query.date : new Date().toISOString().slice(0, 10)
-  const fuellingOnly = query.mode === 'fuelling'
 
   const db = useDB()
   const [row] = await db
@@ -85,25 +74,12 @@ export default defineEventHandler(async (event) => {
       ].filter(Boolean).join('\n')
     : null
 
-  const taskText = fuellingOnly
-    ? (plannedSessionText
-        ? `${plannedSessionText}\n\nProduce only a fuelling guide for this specific session (use the rider's weight `
-          + 'for carb calculations) — do not build the workout structure.'
-        : 'Using the training plan above, produce only a fuelling guide for the day\'s session (use the rider\'s '
-          + 'weight for carb calculations) — do not build the workout structure.')
-      + ' Format the fuelling guide as three short paragraphs — pre-ride, during-ride, post-ride — each on its own '
-      + 'line, separated by blank lines.'
-      + FUELLING_GUIDANCE
-    : (plannedSessionText
-        ? `${plannedSessionText}\n\nBuild this exact session as structured blocks — the name and zone/type above `
-          + 'take precedence over the general plan document if they ever seem to disagree. Match the interval '
-          + 'structure implied by the name (e.g. "3x12min" means three 12-minute work intervals) and the target '
-          + 'TSS/duration as closely as possible. '
-        : 'Using the training plan above, propose the day\'s workout as structured blocks. ')
-      + 'Also produce a fuelling guide (use the rider\'s weight for carb calculations). '
-      + 'Format the fuelling guide as three short paragraphs — pre-ride, during-ride, post-ride — each on its '
-      + 'own line, separated by blank lines.'
-      + FUELLING_GUIDANCE
+  const taskText = plannedSessionText
+    ? `${plannedSessionText}\n\nBuild this exact session as structured blocks — the name and zone/type above `
+      + 'take precedence over the general plan document if they ever seem to disagree. Match the interval '
+      + 'structure implied by the name (e.g. "3x12min" means three 12-minute work intervals) and the target '
+      + 'TSS/duration as closely as possible.'
+    : 'Using the training plan above, propose the day\'s workout as structured blocks.'
 
   const systemBlocks: AnthropicSystemBlock[] = [
     { type: 'text', text: row.trainingPlan, cache_control: { type: 'ephemeral' } },
@@ -111,21 +87,10 @@ export default defineEventHandler(async (event) => {
   ]
 
   try {
-    // generateCoachWorkout/generateCoachFuellingGuide stream the request (so
-    // the timeout only bounds time-to-first-token), retry transient
-    // failures, and Zod-parse the result — so the contract here is a fully-
-    // validated response or a thrown error, nothing partial.
-    if (fuellingOnly) {
-      const guide = await generateCoachFuellingGuide(systemBlocks, 'Generate the fuelling guide.')
-
-      getLogger('coach').info('coach.fuelling_guide_generated', {
-        requestId: event.context.requestId,
-        date: targetDate,
-      })
-
-      return guide
-    }
-
+    // generateCoachWorkout streams the request (so the timeout only bounds
+    // time-to-first-token), retries transient failures, and Zod-parses the
+    // result — so the contract here is a fully-validated response or a thrown
+    // error, nothing partial.
     const workout = await generateCoachWorkout(systemBlocks, 'Generate the workout.')
 
     getLogger('coach').info('coach.plan_generated', {

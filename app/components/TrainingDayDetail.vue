@@ -18,8 +18,6 @@ const props = defineProps<{
   /** Larger touch targets (bottom sheet). */
   touch?: boolean
   pinned?: boolean
-  /** A fuelling guide is being generated for this day. */
-  fuellingLoading?: boolean
   /** Id of the ride whose FIT data is being re-fetched. */
   refreshingRideId?: number | null
 }>()
@@ -259,28 +257,15 @@ const isOutdoorRide = computed(() => ride.value?.rideType === 'outdoor')
 
     <!-- Actions -->
     <div v-if="state === 'planned'" class="flex flex-col gap-2.5">
-      <div class="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-white font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-60"
-          :class="primaryHeight"
-          :disabled="fuellingLoading"
-          @click="actAfterSave({ type: 'fuelling', date: day.date })"
-        >
-          <UIcon v-if="fuellingLoading" name="i-heroicons-arrow-path" class="size-3.5 animate-spin" />
-          <FlameIcon v-else class="size-3.5" />
-          Fuelling
-        </button>
-        <button
-          type="button"
-          class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-orange-600 font-semibold text-white hover:bg-orange-700"
-          :class="primaryHeight"
-          @click="actAfterSave({ type: 'build-workout', date: day.date })"
-        >
-          <IntervalsIcon class="size-3.5" />
-          Build workout
-        </button>
-      </div>
+      <button
+        type="button"
+        class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-orange-600 font-semibold text-white hover:bg-orange-700"
+        :class="primaryHeight"
+        @click="actAfterSave({ type: 'build-workout', date: day.date })"
+      >
+        <IntervalsIcon class="size-3.5" />
+        Build workout
+      </button>
       <div :class="linksLayout">
         <button type="button" :class="linkClass" @click="actAfterSave({ type: 'mark-completed', date: day.date })">Mark as completed</button>
         <button type="button" :class="linkClass" @click="act({ type: 'add-workout', date: day.date })">Add workout</button>

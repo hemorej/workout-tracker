@@ -7,8 +7,8 @@
  * Body: { date, name?, type?, tss?, durationMinutes?, notes? }
  *
  * Partial by design: on an existing row only the fields *present* in the body
- * are overwritten, so callers that save a subset (the builder's fuelling-guide
- * save never sends `type`) don't clobber each other. Empty name/type/notes
+ * are overwritten, so callers that save a subset (the workout
+ * builder never sends `type`) don't clobber each other. Empty name/type/notes
  * store as null.
  */
 
@@ -42,8 +42,8 @@ export default defineEventHandler(async (event) => {
   }
 
   // On conflict, only overwrite fields the caller actually included in the
-  // body — callers that save a subset (e.g. the workout builder's fuelling-guide
-  // save, which never sets `type`) must not clobber fields set by other callers
+  // body — callers that save a subset (e.g. the workout builder,
+  // which never sets `type`) must not clobber fields set by other callers
   // (e.g. the planning tab's zone `type`) for the same date.
   const updateValues: Partial<typeof values> = {}
   if ('name' in body) updateValues.name = values.name
