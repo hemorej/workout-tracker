@@ -116,6 +116,7 @@ jobs:
       - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2.5.2
         with:
           token: ${{ secrets.DO_SECRETS_TOKEN }}
+          version: "2.14.0" # pinned: "latest" needs a rate-limited API lookup and can fall back to a version without `secrets`
 
       - name: Assemble release (artifact + rendered .env + sha)
         env:
