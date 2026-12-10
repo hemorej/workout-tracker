@@ -275,9 +275,9 @@ export default defineNuxtConfig({
                 { name: 'apple-mobile-web-app-title', content: 'Sprocket' },
             ],
             link: [
-                { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-                { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
-                { rel: 'manifest', href: '/site.webmanifest' },
+                { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=2' },
+                { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=2' },
+                { rel: 'manifest', href: '/site.webmanifest?v=2' },
             ],
         },
     },
@@ -334,12 +334,14 @@ export default defineNuxtConfig({
      * get Nitro's automatic long-lived cache headers — they were serving
      * with no cache-control at all. A week is long enough to skip most
      * repeat-visit requests but short enough that a real icon change won't
-     * stick around for a year like `immutable` would.
+     * stick around for a year like `immutable` would. When the artwork changes,
+     * bump the `?v=` on the links in `app.head` and in `site.webmanifest`.
      */
     routeRules: {
         '/favicon.svg': { headers: { 'cache-control': 'public, max-age=604800' } },
         '/apple-touch-icon.png': { headers: { 'cache-control': 'public, max-age=604800' } },
-        '/logo-mark.png': { headers: { 'cache-control': 'public, max-age=604800' } },
+        '/icon-192.png': { headers: { 'cache-control': 'public, max-age=604800' } },
+        '/icon-512.png': { headers: { 'cache-control': 'public, max-age=604800' } },
         '/site.webmanifest': { headers: { 'cache-control': 'public, max-age=604800' } },
     },
 
