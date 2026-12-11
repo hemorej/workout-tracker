@@ -74,7 +74,7 @@ interface ZwoBlockBase {
 export interface ZwoRampBlock extends ZwoBlockBase { type: 'warmup' | 'cooldown', duration: number, powerStart: number, powerEnd: number, cadence: number | null }
 export interface ZwoSteadyBlock extends ZwoBlockBase { type: 'steady', duration: number, power: number, cadence: number | null }
 export interface ZwoIntervalBlock extends ZwoBlockBase { type: 'interval', reps: number, onDuration: number, onPower: number, onCadence: number | null, offDuration: number, offPower: number, offCadence: number | null }
-export interface ZwoFreeRideBlock extends ZwoBlockBase { type: 'freeride', duration: number, flatRoad: boolean, ftpTest: boolean }
+export interface ZwoFreeRideBlock extends ZwoBlockBase { type: 'freeride', duration: number, ftpTest: boolean }
 export type ZwoBlock = ZwoRampBlock | ZwoSteadyBlock | ZwoIntervalBlock | ZwoFreeRideBlock
 
 export interface ZwoMeta {
@@ -398,7 +398,6 @@ function parseBlock(node: XmlNode, unsupported: string[]): ZwoBlock | 'too-many-
       return withTextEvents({
         type: 'freeride',
         duration,
-        flatRoad: node.attrs.FlatRoad === '1' || node.attrs.flatroad === '1',
         ftpTest: node.attrs.ftptest === '1' || node.attrs.FtpTest === '1',
       }, node)
     }
@@ -442,7 +441,7 @@ function blockXml(b: ZwoBlock): string {
     }
     case 'freeride':
       tagName = 'FreeRide'
-      open = `<FreeRide Duration="${b.duration}"${b.flatRoad ? ' FlatRoad="1"' : ''}${b.ftpTest ? ' ftptest="1"' : ''}`
+      open = `<FreeRide Duration="${b.duration}" FlatRoad="1"${b.ftpTest ? ' ftptest="1"' : ''}`
       break
   }
 
