@@ -25,7 +25,7 @@ import type { ZwoBlock, ZwoMeta, ZwoZoneName } from '#shared/utils/zwo'
 type RampBlock = { id: number, type: 'warmup' | 'cooldown', duration: number, powerStart: number, powerEnd: number, cadence: number | null }
 type SteadyBlock = { id: number, type: 'steady', duration: number, power: number, cadence: number | null }
 type IntervalBlock = { id: number, type: 'interval', reps: number, onDuration: number, onPower: number, onCadence: number | null, offDuration: number, offPower: number, offCadence: number | null }
-type FreeRideBlock = { id: number, type: 'freeride', duration: number, flatRoad: boolean, ftpTest: boolean }
+type FreeRideBlock = { id: number, type: 'freeride', duration: number, ftpTest: boolean }
 type Block = RampBlock | SteadyBlock | IntervalBlock | FreeRideBlock
 
 /** A text cue on the absolute timeline (seconds from workout start). */
@@ -541,7 +541,7 @@ function addSteady(pct: number) {
 }
 
 function addFreeRide() {
-  const block: Block = { id: nextId.value, type: 'freeride', duration: 300, flatRoad: false, ftpTest: false }
+  const block: Block = { id: nextId.value, type: 'freeride', duration: 300, ftpTest: false }
   blocks.value = [...blocks.value, block]
   nextId.value += 1
   selectedId.value = block.id

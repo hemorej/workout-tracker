@@ -177,11 +177,14 @@ test('FreeRide counts toward TSS at the assumed intensity', () => {
   assert.equal(free.tss, Math.round(FREERIDE_IF ** 2 * 100))
 })
 
-test('cadence can be left out of the file, and FlatRoad is not added', () => {
+test('cadence can be left out of the file; FlatRoad is written on FreeRide only', () => {
   const w = parseOk(SAMPLE)
   const out = serializeZwo(w.meta, w.blocks, { cadence: false })
   assert.doesNotMatch(out, /Cadence/)
-  assert.equal(out.match(/FlatRoad/g)?.length, 1) // only the FreeRide's own
+  assert.equal(out.match(/FlatRoad/g)?.length, 1)
+  assert.match(out, /<FreeRide [^>]*FlatRoad="1"/)
+  const bare = parseOk('<workout_file><workout><FreeRide Duration="60"/></workout></workout_file>')
+  assert.match(serializeZwo(bare.meta, bare.blocks), /<FreeRide Duration="60" FlatRoad="1"/)
 })
 
 test('halfway cues only on efforts over 90 s at 88% FTP or above', () => {
