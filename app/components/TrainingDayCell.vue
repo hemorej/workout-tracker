@@ -85,9 +85,9 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
     :aria-expanded="open"
     class="cell relative flex w-full flex-col overflow-hidden border text-left outline-none transition-[box-shadow,border-color,opacity]"
     :class="[
-      currentWeek ? 'h-[116px]' : 'h-[92px]',
+      currentWeek ? 'h-[128px]' : 'h-[92px]',
       today
-        ? 'z-[1] gap-[5px] rounded-[11px] border-transparent bg-stone-900 px-2.5 py-[9px] shadow-[0_10px_24px_rgba(28,25,23,.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+        ? 'z-[1] gap-1 rounded-[11px] border-transparent bg-stone-900 px-2.5 py-2 shadow-[0_10px_24px_rgba(28,25,23,.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
         : 'gap-1 rounded-[9px] py-[7px] pl-2.5 pr-2 focus-visible:border-orange-300 focus-visible:shadow-[0_0_0_3px_#ffedd5]',
       !today && state === 'ridden' && 'border-[#f0eeec] bg-white shadow-[0_1px_2px_rgba(28,25,23,.04)]',
       !today && state === 'planned' && (currentWeek ? 'border-[1.5px] border-dashed border-stone-300 bg-white' : 'border-[1.5px] border-dashed border-stone-200 bg-[#fcfcfb]'),
@@ -130,7 +130,7 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
         ><ZoneIcon :type="zone" class="size-3 text-[10.5px]" /></span>
       </span>
       <span
-        class="line-clamp-2 text-[14px] leading-[1.25]"
+        class="line-clamp-2 shrink-0 text-[14px] leading-[1.25]"
         :class="state === 'rest' ? (day.plan ? 'italic text-stone-300' : 'text-stone-400') : 'font-bold text-white'"
       >{{ todayName }}</span>
       <span v-if="state !== 'rest'" class="flex items-center gap-1.5 whitespace-nowrap">
