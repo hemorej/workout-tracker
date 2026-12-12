@@ -13,10 +13,6 @@ minimumReleaseAge: 4320
 # patches you've manually verified): add the package name here.
 # minimumReleaseAgeExclude:
 #   - some-package
-minimumReleaseAgeExclude:
-  # tar 8.1.6: security fix (GHSA-2h56-6pjq-xv8m), published 2026-12-09.
-  # Safe to remove after 2026-12-12 15:47 UTC.
-  - tar@8.1.6
 
 overrides:
   '@nuxt/schema': '^4.6.4'
