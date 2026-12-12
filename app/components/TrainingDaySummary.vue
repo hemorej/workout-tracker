@@ -131,17 +131,6 @@ const act = (type: 'mark-completed' | 'add-workout' | 'build-workout') => emit('
       >More</button>
     </div>
 
-    <button
-      v-if="state === 'planned'"
-      type="button"
-      class="inline-flex h-[46px] items-center justify-center gap-1.5 rounded-[11px] bg-orange-600 text-[15px] font-semibold text-white disabled:opacity-50"
-      :disabled="readonly"
-      @click="act('build-workout')"
-    >
-      <IntervalsIcon class="size-4" />
-      Build workout
-    </button>
-
     <div class="grid grid-cols-2 gap-2">
       <template v-if="state === 'planned'">
         <button type="button" :class="secondaryClass" :disabled="readonly" @click="act('mark-completed')">Mark as completed</button>
