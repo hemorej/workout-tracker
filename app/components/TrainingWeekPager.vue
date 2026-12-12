@@ -210,7 +210,7 @@ const NAME_CLASS = {
           <button
             type="button"
             class="relative grid min-h-[52px] w-full grid-cols-[48px_30px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-2 text-left"
-            :class="dayState(day) === 'missed' && 'rounded-xl border-[1.5px] border-dashed border-rose-300'"
+            :class="[dayState(day) === 'missed' && 'rounded-xl border-[1.5px] border-dashed border-rose-300', day.isToday && 'bg-orange-100']"
             @click="pick(day.date)"
           >
             <span v-if="dayState(day) === 'ridden'" class="absolute inset-y-2.5 left-0 w-[3px] rounded-r bg-orange-600" />
