@@ -567,7 +567,12 @@ if (pendingWorkout) {
   events.value = halfwayCues(pendingWorkout.blocks).map(e => ({ ...e, id: nextEventId.value++, auto: true }))
 }
 
-const cueSig = computed(() => JSON.stringify(halfwayCues(blocks.value.map(stripId)).map(c => c.at)))
+// Block layout plus the user's own cue times: adding or moving a manual cue re-syncs,
+// deleting an auto cue doesn't (so it stays deleted until the layout changes).
+const cueSig = computed(() => JSON.stringify({
+  auto: halfwayCues(blocks.value.map(stripId)).map(c => c.at),
+  manual: events.value.filter(e => !e.auto).map(e => e.at),
+}))
 // Last cue layout already reflected in `events` (loads set it so they stay untouched).
 let syncedCueSig = cueSig.value
 watch(cueSig, (sig) => {
@@ -602,6 +607,7 @@ function removeTextEvent(id: number) {
 
 function clearTextEvents() {
   events.value = []
+  syncedCueSig = cueSig.value // "remove all" sticks until the next block edit
 }
 
 function eventTimeLabel(at: number) {
