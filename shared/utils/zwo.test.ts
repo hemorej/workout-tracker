@@ -188,17 +188,17 @@ test('cadence can be left out of the file; FlatRoad is written on FreeRide only'
   assert.match(serializeZwo(bare.meta, bare.blocks), /<FreeRide Duration="60" FlatRoad="1"/)
 })
 
-test('halfway cues only on efforts of 10+ min at 88% FTP or above', () => {
+test('halfway cues only on efforts over 90 s at 88% FTP or above', () => {
   const steady = (duration: number, power: number) => ({ type: 'steady' as const, duration, power, cadence: null })
   const cues = halfwayCues([
     // a flat 'warmup' is still a ramp block: no cue
     { type: 'warmup', duration: 600, powerStart: 1, powerEnd: 1, cadence: null },
-    steady(599, 1.1),
-    steady(600, 0.88),
-    steady(900, 0.87),
-    { type: 'interval', reps: 2, onDuration: 600, onPower: 1.1, onCadence: null, offDuration: 100, offPower: 0.5, offCadence: null },
+    steady(90, 1.1),
+    steady(300, 0.88),
+    steady(300, 0.87),
+    { type: 'interval', reps: 2, onDuration: 120, onPower: 1.1, onCadence: null, offDuration: 100, offPower: 0.5, offCadence: null },
   ])
-  assert.deepEqual(cues.map(c => c.at), [1499, 2999, 3699])
+  assert.deepEqual(cues.map(c => c.at), [840, 1350, 1570])
   assert.notEqual(cues[0]!.text, cues[1]!.text)
 })
 
@@ -222,11 +222,11 @@ test('syncHalfwayCues replaces auto cues and leaves manual ones', () => {
   type Ev = { at: number, text: string, attrs: Record<string, string>, auto?: boolean }
   const make = (c: Omit<Ev, 'auto'>): Ev => ({ ...c, auto: true })
   const manual = { at: 30, text: 'mine', attrs: {} }
-  let ev = syncHalfwayCues([steady(300), steady(600)], [manual], make)
-  assert.deepEqual(ev.map(e => e.at), [30, 600])
-  ev = syncHalfwayCues([steady(300), steady(1200)], ev, make)
-  assert.deepEqual(ev.map(e => e.at), [30, 900])
-  ev = syncHalfwayCues([steady(300)], ev, make)
+  let ev = syncHalfwayCues([steady(60), steady(600)], [manual], make)
+  assert.deepEqual(ev.map(e => e.at), [30, 360])
+  ev = syncHalfwayCues([steady(60), steady(1200)], ev, make)
+  assert.deepEqual(ev.map(e => e.at), [30, 660])
+  ev = syncHalfwayCues([steady(60)], ev, make)
   assert.deepEqual(ev.map(e => e.at), [30])
   // a manual cue inside an effort suppresses its auto cue
   ev = syncHalfwayCues([steady(600)], [{ at: 100, text: 'x', attrs: {} }], make)

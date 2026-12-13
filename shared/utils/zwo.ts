@@ -701,8 +701,8 @@ export const HALFWAY_MESSAGES = [
 
 /** Fraction of FTP: the bottom of sweet spot. */
 const HALFWAY_MIN_POWER = 0.88
-/** Shortest effort (seconds) that gets a halfway cue: 10 min, inclusive. */
-const HALFWAY_MIN_SECONDS = 600
+/** Efforts must be longer than this (seconds) to get a halfway cue. */
+const HALFWAY_MIN_SECONDS = 90
 
 /** Efforts that earn a halfway cue: [start, end) in seconds plus the midpoint. */
 function halfwaySpans(blocks: readonly ZwoBlock[]): { start: number, end: number, at: number }[] {
@@ -710,7 +710,7 @@ function halfwaySpans(blocks: readonly ZwoBlock[]): { start: number, end: number
   let cursor = 0
   for (const seg of zwoSegments(blocks)) {
     const type = blocks[seg.blockIndex]!.type
-    if ((type === 'steady' || type === 'interval') && seg.duration >= HALFWAY_MIN_SECONDS && seg.powerStart >= HALFWAY_MIN_POWER) {
+    if ((type === 'steady' || type === 'interval') && seg.duration > HALFWAY_MIN_SECONDS && seg.powerStart >= HALFWAY_MIN_POWER) {
       spans.push({ start: cursor, end: cursor + seg.duration, at: cursor + Math.round(seg.duration / 2) })
     }
     cursor += seg.duration
@@ -720,7 +720,7 @@ function halfwaySpans(blocks: readonly ZwoBlock[]): { start: number, end: number
 
 /**
  * One encouraging cue at the midpoint of every steady block or interval rep
- * of at least 10 min at sweet spot (88% FTP) or above, rotating through
+ * longer than 90 s at sweet spot (88% FTP) or above, rotating through
  * `HALFWAY_MESSAGES`. Ramps (warmup/cooldown) are skipped.
  */
 export function halfwayCues(blocks: readonly ZwoBlock[]): ZwoTimelineEvent[] {

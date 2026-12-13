@@ -561,7 +561,7 @@ function clearWorkout() {
 const events = ref<TextEvent[]>([])
 const nextEventId = ref(1)
 
-// Halfway cues on long, hard efforts (10+ min, ≥88% FTP) are auto-managed: they
+// Halfway cues on long, hard efforts (>90 s, ≥88% FTP) are auto-managed: they
 // follow block edits, and editing one by hand (`auto` cleared) makes it yours.
 if (pendingWorkout) {
   events.value = halfwayCues(pendingWorkout.blocks).map(e => ({ ...e, id: nextEventId.value++, auto: true }))
