@@ -29,7 +29,7 @@ type FreeRideBlock = { id: number, type: 'freeride', duration: number, ftpTest: 
 type Block = RampBlock | SteadyBlock | IntervalBlock | FreeRideBlock
 
 /** A text cue on the absolute timeline (seconds from workout start). */
-interface TextEvent { id: number, at: number, text: string, attrs: Record<string, string> }
+interface TextEvent { id: number, at: number, text: string, attrs: Record<string, string>, auto?: boolean }
 
 // ── Zone config ──────────────────────────────────────────────────────────
 
@@ -561,10 +561,25 @@ function clearWorkout() {
 const events = ref<TextEvent[]>([])
 const nextEventId = ref(1)
 
-// AI-built workouts (consumed above) get a halfway cue on their long, hard efforts.
+// Halfway cues on long, hard efforts (>90 s, ≥88% FTP) are auto-managed: they
+// follow block edits, and editing one by hand (`auto` cleared) makes it yours.
 if (pendingWorkout) {
-  events.value = halfwayCues(pendingWorkout.blocks).map(e => ({ ...e, id: nextEventId.value++ }))
+  events.value = halfwayCues(pendingWorkout.blocks).map(e => ({ ...e, id: nextEventId.value++, auto: true }))
 }
+
+// Block layout plus the user's own cue times: adding or moving a manual cue re-syncs,
+// deleting an auto cue doesn't (so it stays deleted until the layout changes).
+const cueSig = computed(() => JSON.stringify({
+  auto: halfwayCues(blocks.value.map(stripId)).map(c => c.at),
+  manual: events.value.filter(e => !e.auto).map(e => e.at),
+}))
+// Last cue layout already reflected in `events` (loads set it so they stay untouched).
+let syncedCueSig = cueSig.value
+watch(cueSig, (sig) => {
+  if (sig === syncedCueSig) return
+  syncedCueSig = sig
+  events.value = syncHalfwayCues(blocks.value.map(stripId), events.value, c => ({ ...c, id: nextEventId.value++, auto: true }))
+})
 
 const timelineEvents = computed(() => events.value.map(e => ({ at: e.at, text: e.text })))
 
@@ -592,6 +607,7 @@ function removeTextEvent(id: number) {
 
 function clearTextEvents() {
   events.value = []
+  syncedCueSig = cueSig.value // "remove all" sticks until the next block edit
 }
 
 function eventTimeLabel(at: number) {
@@ -604,6 +620,7 @@ function onEventTimeCommit(ev: TextEvent, raw: string) {
   if (!parts.length || parts.some(n => !Number.isFinite(n) || n < 0)) return
   const seconds = parts.reduce((acc, n) => acc * 60 + n, 0)
   ev.at = Math.min(Math.round(seconds), Math.max(0, Math.round(totalDuration.value)))
+  ev.auto = false
   events.value = [...events.value].sort((a, b) => a.at - b.at)
 }
 
@@ -640,6 +657,7 @@ function loadVersion(v: { meta: ZwoMeta, blocks: ZwoBlock[], events: { at: numbe
   zoneType.value = zoneFromTags(v.meta.tags)
   blocks.value = v.blocks.map(b => ({ ...b, id: nextId.value++ }) as Block)
   events.value = v.events.map(e => ({ ...e, id: nextEventId.value++ }))
+  syncedCueSig = cueSig.value
   selectedId.value = null
   hmsDraft.value = null
   powerDraft.value = null
@@ -1402,6 +1420,7 @@ function download() {
             <input
               v-model="ev.text"
               type="text"
+              @input="ev.auto = false"
               class="outline-none event-field flex-1 min-w-0"
               aria-label="Message"
             >
