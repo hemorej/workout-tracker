@@ -701,27 +701,52 @@ export const HALFWAY_MESSAGES = [
 
 /** Fraction of FTP: the bottom of sweet spot. */
 const HALFWAY_MIN_POWER = 0.88
+/** Shortest effort (seconds) that gets a halfway cue: 10 min, inclusive. */
+const HALFWAY_MIN_SECONDS = 600
 
-/**
- * One encouraging cue at the midpoint of every steady block or interval rep
- * longer than 90 s at sweet spot (88% FTP) or above, rotating through `HALFWAY_MESSAGES`.
- * Ramps (warmup/cooldown) are skipped.
- */
-export function halfwayCues(blocks: readonly ZwoBlock[]): ZwoTimelineEvent[] {
-  const events: ZwoTimelineEvent[] = []
+/** Efforts that earn a halfway cue: [start, end) in seconds plus the midpoint. */
+function halfwaySpans(blocks: readonly ZwoBlock[]): { start: number, end: number, at: number }[] {
+  const spans: { start: number, end: number, at: number }[] = []
   let cursor = 0
   for (const seg of zwoSegments(blocks)) {
     const type = blocks[seg.blockIndex]!.type
-    if ((type === 'steady' || type === 'interval') && seg.duration > 90 && seg.powerStart >= HALFWAY_MIN_POWER) {
-      events.push({
-        at: cursor + Math.round(seg.duration / 2),
-        text: HALFWAY_MESSAGES[events.length % HALFWAY_MESSAGES.length]!,
-        attrs: {},
-      })
+    if ((type === 'steady' || type === 'interval') && seg.duration >= HALFWAY_MIN_SECONDS && seg.powerStart >= HALFWAY_MIN_POWER) {
+      spans.push({ start: cursor, end: cursor + seg.duration, at: cursor + Math.round(seg.duration / 2) })
     }
     cursor += seg.duration
   }
-  return events
+  return spans
+}
+
+/**
+ * One encouraging cue at the midpoint of every steady block or interval rep
+ * of at least 10 min at sweet spot (88% FTP) or above, rotating through
+ * `HALFWAY_MESSAGES`. Ramps (warmup/cooldown) are skipped.
+ */
+export function halfwayCues(blocks: readonly ZwoBlock[]): ZwoTimelineEvent[] {
+  return halfwaySpans(blocks).map((span, i) => ({
+    at: span.at,
+    text: HALFWAY_MESSAGES[i % HALFWAY_MESSAGES.length]!,
+    attrs: {},
+  }))
+}
+
+/**
+ * Re-derives the auto-managed halfway cues (`auto: true`) for the current
+ * blocks. Other events are the user's and kept as-is; an effort that already
+ * holds one of them is left alone, so a hand-edited cue isn't duplicated.
+ */
+export function syncHalfwayCues<E extends ZwoTimelineEvent & { auto?: boolean }>(
+  blocks: readonly ZwoBlock[],
+  events: readonly E[],
+  makeAuto: (cue: ZwoTimelineEvent) => E,
+): E[] {
+  const manual = events.filter(e => !e.auto)
+  const auto = halfwaySpans(blocks)
+    .map((span, i) => ({ span, i }))
+    .filter(({ span }) => !manual.some(e => e.at >= span.start && e.at < span.end))
+    .map(({ span, i }) => makeAuto({ at: span.at, text: HALFWAY_MESSAGES[i % HALFWAY_MESSAGES.length]!, attrs: {} }))
+  return [...manual, ...auto].sort((x, y) => x.at - y.at)
 }
 
 // ── Canonical form ───────────────────────────────────────────────────────
