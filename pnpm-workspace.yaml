@@ -11,10 +11,12 @@ allowBuilds:
 minimumReleaseAge: 4320
 # Exceptions for packages where we need to react fast (e.g. security
 # patches you've manually verified): add the package name here.
-# minimumReleaseAgeExclude:
-#   - some-package
+# Remove once the release is older than minimumReleaseAge.
+minimumReleaseAgeExclude:
+  - node-forge@1.4.5 # forge GHSAs fixed in 1.4.5
 
 overrides:
+  node-forge: '1.4.5'
   '@nuxt/schema': '^4.6.4'
   '@nuxt/devtools': '-'
   esbuild: '>=0.28.1'

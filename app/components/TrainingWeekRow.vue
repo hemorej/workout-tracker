@@ -27,6 +27,8 @@ const emit = defineEmits<{ action: [DayAction] }>()
 
 const isCurrent = computed(() => props.week.days.some(d => d.isToday))
 const isPast = computed(() => !isCurrent.value && props.week.days[6]!.isPast)
+const weekNumber = computed(() => isoWeek(props.week.monday))
+const showWeekNumber = computed(() => isCurrent.value || weekNumber.value % 2 === 1)
 
 // Without a draft the store's own day objects are passed through, so a cell whose day didn't change doesn't re-render.
 const shownDays = computed(() => withDraft(props.week.days, props.draft))
@@ -50,7 +52,14 @@ const matchCount = computed(() => props.matches ? props.week.days.filter(d => pr
     <!-- Week label -->
     <div class="flex flex-col items-stretch justify-start py-1.5 pl-1.5 pr-3" :class="isCurrent ? 'gap-[3px]' : 'gap-0.5'">
       <span v-if="isCurrent" class="text-[10.5px] font-bold uppercase tracking-[.1em] text-orange-600">This week</span>
-      <span class="text-xs font-semibold uppercase tracking-[.08em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-500'">{{ formatWeekRange(week.monday) }}</span>
+      <span class="flex items-baseline justify-between gap-2">
+        <span class="text-xs font-semibold uppercase tracking-[.08em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-500'">{{ formatWeekRange(week.monday) }}</span>
+        <span
+          v-if="showWeekNumber"
+          class="tabular text-[10px] font-medium tracking-[.04em]"
+          :class="isCurrent ? 'text-orange-700' : 'text-stone-500'"
+        ><span aria-hidden="true">W{{ weekNumber }}</span><span class="sr-only">Week {{ weekNumber }}</span></span>
+      </span>
       <span v-if="suggestLabel" class="self-start">
         <span v-if="generating" class="inline-flex items-center gap-1 rounded-md bg-orange-100 px-[7px] py-0.5 text-[10.5px] font-semibold text-orange-700">
           <UIcon name="i-heroicons-arrow-path" class="size-2.5 animate-spin" />Generating…

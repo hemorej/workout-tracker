@@ -17,3 +17,12 @@ export function mondayOf(date: string): string {
 export function localDateIso(now: Date = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
+
+/** ISO 8601 week number (1–53) of `date` (YYYY-MM-DD). */
+export function isoWeek(date: string): number {
+  const d = new Date(`${date}T00:00:00Z`)
+  const dow = d.getUTCDay() || 7 // Mon=1 … Sun=7
+  d.setUTCDate(d.getUTCDate() + 4 - dow) // Thursday of this week decides the year
+  const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1)
+  return Math.ceil(((d.getTime() - yearStart) / 86_400_000 + 1) / 7)
+}

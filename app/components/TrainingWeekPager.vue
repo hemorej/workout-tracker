@@ -37,6 +37,7 @@ const week = computed(() => props.weeks[index.value])
 const days = computed(() => (week.value ? withDraft(week.value.days, props.draft) : []))
 const isCurrent = computed(() => days.value.some(d => d.isToday))
 const isPast = computed(() => !isCurrent.value && !!days.value[6]?.isPast)
+const weekNumber = computed(() => isoWeek(props.monday))
 const totals = computed(() => weekTotals(days.value))
 const progress = computed(() => (totals.value.plannedTss ? Math.min(1, totals.value.doneTss / totals.value.plannedTss) : 0))
 
@@ -140,7 +141,7 @@ const NAME_CLASS = {
 
 <template>
   <div v-if="week" class="flex flex-col gap-3">
-    <span class="sr-only" aria-live="polite">{{ formatWeekRange(monday) }}</span>
+    <span class="sr-only" aria-live="polite">{{ formatWeekRange(monday) }}, week {{ weekNumber }}</span>
 
     <!-- Week pager: pins under the search block, the day rows scroll behind it -->
     <div
@@ -172,7 +173,10 @@ const NAME_CLASS = {
         <div class="flex min-w-0 flex-1 flex-col items-center gap-px text-center">
           <span v-if="suggestion" class="rounded-md bg-orange-100 px-[7px] py-0.5 text-[10.5px] font-semibold text-orange-700">{{ suggestion }}</span>
           <span v-else-if="eyebrow" class="text-[11px] font-extrabold uppercase tracking-[.1em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-600'">{{ eyebrow }}</span>
-          <span class="text-[15px] font-bold uppercase tracking-[.06em] text-stone-800">{{ formatWeekRange(monday) }}</span>
+          <span class="flex items-baseline justify-center gap-[7px]">
+            <span class="text-[15px] font-bold uppercase tracking-[.06em] text-stone-800">{{ formatWeekRange(monday) }}</span>
+            <span class="tabular text-[11px] font-medium tracking-[.04em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-500'" aria-hidden="true">W{{ weekNumber }}</span>
+          </span>
           <span class="text-[13px] text-stone-600 tabular">{{ totalsLine }}</span>
         </div>
         <button
