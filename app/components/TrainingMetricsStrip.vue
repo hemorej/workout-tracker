@@ -66,6 +66,10 @@ const fitnessLabel = computed(() => {
         <span class="text-[11px] font-medium uppercase tracking-[.08em] text-stone-500">Km</span>
         <span class="text-lg font-bold tabular">{{ Math.round(totals.km) }}</span>
       </div>
+      <div class="hidden flex-col sm:flex">
+        <span class="text-[11px] font-medium uppercase tracking-[.08em] text-stone-500">Elev</span>
+        <span class="text-lg font-bold tabular">{{ Math.round(totals.elevation).toLocaleString('en-US') }} <span class="text-xs font-medium text-stone-500">m</span></span>
+      </div>
       <span class="hidden h-7 w-px bg-[#e7e5e0] sm:block" />
 
       <button type="button" class="flex cursor-pointer gap-4 text-left sm:gap-[22px]" title="View CTL/TSB history" @click="emit('openHistory')">

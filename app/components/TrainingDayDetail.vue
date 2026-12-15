@@ -181,7 +181,7 @@ const isOutdoorRide = computed(() => ride.value?.rideType === 'outdoor')
         </button>
         <p v-else class="text-base font-bold text-stone-900">{{ rideLabel(ride.name) }}</p>
         <p class="text-[13px] text-stone-600 tabular">
-          {{ formatMinutes(ride.durationMinutes) }}<template v-if="ride.distanceKm != null"> · {{ ride.distanceKm.toFixed(1) }} km</template>
+          {{ formatMinutes(ride.durationMinutes) }}<template v-if="ride.distanceKm != null"> · {{ ride.distanceKm.toFixed(1) }} km</template><template v-if="ride.elevationGainM != null"> · {{ ride.elevationGainM.toLocaleString('en-US') }} m</template>
         </p>
         <div class="flex flex-wrap gap-1.5">
           <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-600 tabular">
@@ -268,7 +268,6 @@ const isOutdoorRide = computed(() => ride.value?.rideType === 'outdoor')
       </button>
       <div :class="linksLayout">
         <button type="button" :class="linkClass" @click="actAfterSave({ type: 'mark-completed', date: day.date })">Mark as completed</button>
-        <button type="button" :class="linkClass" @click="act({ type: 'add-workout', date: day.date })">Add workout</button>
         <button type="button" :class="linkClass" @click="actAfterSave({ type: 'edit-note', date: day.date })">{{ plan?.notes ? 'Edit note' : 'Add note' }}</button>
         <UDropdownMenu v-if="touch" :items="moveItems" :ui="{ content: 'max-h-64 w-64' }">
           <button type="button" :class="linkClass">Move to…</button>

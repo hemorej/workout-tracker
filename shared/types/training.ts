@@ -42,6 +42,7 @@ export interface WorkoutDetail {
   name: string
   durationMinutes: number
   distanceKm: number | null
+  elevationGainM: number | null
   tss: number
   rpe: number | null
   notes: string | null
@@ -119,6 +120,7 @@ export interface NewWorkoutPayload {
   name: string
   durationMinutes: number
   distanceKm?: number | null
+  elevationGainM?: number | null
   tss: number
   rpe?: number | null
   notes?: string | null

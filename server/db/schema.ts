@@ -189,6 +189,9 @@ export const workouts = pgTable(
     /** Distance covered in kilometres (optional — null for older rows logged before this field existed) */
     distanceKm: real('distance_km'),
 
+    /** Total ascent in metres (optional — null when unknown: manual entry, or a FIT file with no altitude data) */
+    elevationGainM: integer('elevation_gain_m'),
+
     /**
      * Training Stress Score — a composite measure of workout load.
      * Must be a non-negative integer.
@@ -282,6 +285,11 @@ export const workouts = pgTable(
      * CHECK constraint: distance, when provided, must be non-negative.
      */
     check('distance_km_non_negative', sql`${table.distanceKm} IS NULL OR ${table.distanceKm} >= 0`),
+
+    /**
+     * CHECK constraint: elevation gain, when provided, must be non-negative.
+     */
+    check('elevation_gain_m_non_negative', sql`${table.elevationGainM} IS NULL OR ${table.elevationGainM} >= 0`),
 
     /**
      * CHECK constraint: ride_type, when provided, must be 'outdoor' or 'trainer'.

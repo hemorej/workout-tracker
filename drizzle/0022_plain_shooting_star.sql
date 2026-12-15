@@ -1,0 +1,2 @@
+ALTER TABLE "workouts" ADD COLUMN "elevation_gain_m" integer;--> statement-breakpoint
+ALTER TABLE "workouts" ADD CONSTRAINT "elevation_gain_m_non_negative" CHECK ("workouts"."elevation_gain_m" IS NULL OR "workouts"."elevation_gain_m" >= 0);

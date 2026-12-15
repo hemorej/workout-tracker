@@ -9,6 +9,7 @@
  *  scope  all | ridden | planned (planned = not ridden, has a non-rest plan)
  *  io     all | indoor | outdoor
  *  tss    "min-max", either side optional      dur  same, minutes      dist  same, km (rides only)
+ *  elev   same, metres climbed (rides only)
  *  date   "from..to" (YYYY-MM-DD), either side optional
  *  types  comma list of zone2|zone4|zone5|zone6|outdoor; a ride without a plan
  *         counts as `outdoor` when ridden outdoors, otherwise has no type
@@ -46,6 +47,7 @@ export default defineEventHandler(async (event): Promise<TrainingSearchResponse>
   const tss = parseRange(query.tss)
   const dur = parseRange(query.dur)
   const dist = parseRange(query.dist)
+  const elev = parseRange(query.elev)
   const [dateFrom = '', dateTo = ''] = typeof query.date === 'string' ? query.date.split('..') : []
   const from = ISO_DATE_RE.test(dateFrom) ? dateFrom : ''
   const to = ISO_DATE_RE.test(dateTo) ? dateTo : ''
@@ -82,6 +84,10 @@ export default defineEventHandler(async (event): Promise<TrainingSearchResponse>
     if (!inRange((ride ? ride.durationMinutes : plan?.durationMinutes) ?? 0, dur)) continue
 
     if (!inRange(ride?.distanceKm ?? 0, dist)) continue
+    // Plans and rides with unknown elevation must not read as 0 m ("flat"): with a bound set, require a known value.
+    if (elev.min != null || elev.max != null) {
+      if (ride?.elevationGainM == null || !inRange(ride.elevationGainM, elev)) continue
+    }
 
     if (types && !types.has(plan?.type ?? (ride?.rideType === 'outdoor' ? 'outdoor' : ''))) continue
 

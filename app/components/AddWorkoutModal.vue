@@ -19,6 +19,8 @@ export interface WorkoutPrefill {
   durationMinutes?: number
   /** Pre-filled from a matched Wahoo activity's distance, if any. */
   distanceKm?: number | null
+  /** Total ascent in metres, from a parsed FIT file or the saved workout. */
+  elevationGainM?: number | null
   /** Pre-filled from the day's planned workout TSS, or computed from a Wahoo FIT file. */
   tss?: number | null
   /** Pre-filled from a matched Wahoo activity's type, if any. */
@@ -71,6 +73,7 @@ const form = reactive({
   name: props.prefill?.name ?? '',
   durationMinutes: props.prefill?.durationMinutes ?? null as number | null,
   distanceKm: props.prefill?.distanceKm ?? null as number | null,
+  elevationGainM: props.prefill?.elevationGainM ?? null as number | null,
   tss: props.prefill?.tss ?? null as number | null,
   rpe: props.prefill?.rpe ?? null as number | null,
 })
@@ -122,6 +125,7 @@ function reset() {
   form.name = ''
   form.durationMinutes = null
   form.distanceKm = null
+  form.elevationGainM = null
   form.tss = null
   form.rpe = null
   notes.value = ''
@@ -148,7 +152,7 @@ const validationError = ref<string | null>(null)
 // ── Manual FIT file upload (optional) ───────────────────────────────────
 // Reuses POST /api/fit/upload — the same endpoint and response shape the
 // "Mark as completed" indoor/virtual upload flow uses (see [[tab]].vue) —
-// to auto-fill duration/distance/TSS/power bests from a locally-picked FIT
+// to auto-fill duration/distance/elevation/TSS/power bests from a locally-picked FIT
 // file, without needing a matched Strava/Wahoo activity.
 interface ParsedFitUpload {
   tss: number
@@ -156,6 +160,7 @@ interface ParsedFitUpload {
   powerCurve: { duration: string; watts: number }[]
   durationSeconds: number
   distanceMeters: number
+  elevationGainM?: number | null
   fitData: WorkoutFitData
   laps: WorkoutLap[] | null
 }
@@ -178,6 +183,7 @@ async function onFitFileSelected(event: Event) {
 
     form.durationMinutes = Math.round(parsed.durationSeconds / 60)
     form.distanceKm = parsed.distanceMeters > 0 ? Math.round((parsed.distanceMeters / 1000) * 10) / 10 : null
+    form.elevationGainM = parsed.elevationGainM ?? null
     form.tss = parsed.tss
     powerBestRows.value = parsed.powerBests.map((pb) => ({ duration: pb.duration, watts: pb.watts }))
     powerCurve.value = parsed.powerCurve
@@ -188,7 +194,7 @@ async function onFitFileSelected(event: Event) {
 
     toast.add({
       title: 'FIT file parsed',
-      description: 'Duration, distance, TSS, and power bests were filled in — review before saving.',
+      description: 'Duration, distance, elevation, TSS, and power bests were filled in — review before saving.',
       color: 'success',
     })
   }
@@ -240,7 +246,9 @@ async function handleSubmit() {
     date: form.date,
     name: form.name.trim(),
     durationMinutes: Math.round(form.durationMinutes),
-    distanceKm: form.distanceKm !== null ? Math.round(form.distanceKm * 10) / 10 : null,
+    // v-model.number leaves '' when a number input is cleared — that must save as null (unknown), not 0.
+    distanceKm: typeof form.distanceKm === 'number' ? Math.round(form.distanceKm * 10) / 10 : null,
+    elevationGainM: typeof form.elevationGainM === 'number' ? Math.round(form.elevationGainM) : null,
     tss: Math.round(form.tss),
     rpe: form.rpe,
     notes: notes.value.trim() || null,
@@ -300,14 +308,14 @@ async function handleSubmit() {
       />
     </UFormField>
 
-    <!-- FIT file upload (optional) — auto-fills duration/distance/TSS/power
+    <!-- FIT file upload (optional) — auto-fills duration/distance/elevation/TSS/power
          bests below, same parser and response shape as the "Mark as
          completed" upload flow (see onFitFileSelected). -->
     <div class="rounded-lg border border-dashed border-stone-200 bg-stone-50 px-4 py-3">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-xs font-semibold text-stone-500 uppercase tracking-wide">FIT file (optional)</p>
-          <p class="text-xs text-stone-400 mt-0.5">Auto-fills duration, distance, TSS, and power bests.</p>
+          <p class="text-xs text-stone-400 mt-0.5">Auto-fills duration, distance, elevation, TSS, and power bests.</p>
         </div>
         <button
           type="button"
@@ -329,14 +337,13 @@ async function handleSubmit() {
       <p v-if="uploadError" class="text-xs text-rose-400 mt-2">{{ uploadError }}</p>
     </div>
 
-    <!-- Duration + Distance + TSS + RPE — short fields, one row.
-         Column widths are weighted (not an even 1fr each) so every label
-         fits on a single line without wrapping — RPE only ever needs two
-         digits, so it gets the smallest share and a narrower input. -->
-    <div class="grid grid-cols-2 sm:grid-cols-[1.3fr_1.3fr_1fr_0.85fr] gap-3">
-      <UFormField name="durationMinutes">
+    <!-- Duration + Distance + Elevation + TSS + RPE — every value is at most
+         3–4 digits, so each field gets a fixed narrow width (labels are kept
+         short to fit) and the row wraps only on very narrow screens. -->
+    <div class="flex flex-wrap gap-x-2.5 gap-y-3">
+      <UFormField name="durationMinutes" class="w-20">
         <template #label>
-          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Duration (min)</span>
+          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Time (min)</span>
         </template>
         <UInput
           v-model.number="form.durationMinutes"
@@ -345,9 +352,9 @@ async function handleSubmit() {
         />
       </UFormField>
 
-      <UFormField name="distanceKm">
+      <UFormField name="distanceKm" class="w-20">
         <template #label>
-          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Distance (km)</span>
+          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Dist. (km)</span>
         </template>
         <UInput
           v-model.number="form.distanceKm"
@@ -356,7 +363,18 @@ async function handleSubmit() {
         />
       </UFormField>
 
-      <UFormField name="tss">
+      <UFormField name="elevationGainM" class="w-20">
+        <template #label>
+          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Elev. (m)</span>
+        </template>
+        <UInput
+          v-model.number="form.elevationGainM"
+          type="number" inputmode="numeric" min="0" step="1" placeholder="450"
+          class="w-full"
+        />
+      </UFormField>
+
+      <UFormField name="tss" class="w-16">
         <template #label>
           <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">TSS</span>
         </template>
@@ -368,7 +386,7 @@ async function handleSubmit() {
       </UFormField>
 
       <!-- RPE (optional) — number input avoids dropdown z-index issues in modals -->
-      <UFormField name="rpe">
+      <UFormField name="rpe" class="w-16">
         <template #label>
           <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">
             RPE <span class="normal-case font-normal text-stone-300">1–10</span>
@@ -382,7 +400,7 @@ async function handleSubmit() {
           max="10"
           step="1"
           placeholder="—"
-          class="w-16"
+          class="w-full"
         />
       </UFormField>
     </div>

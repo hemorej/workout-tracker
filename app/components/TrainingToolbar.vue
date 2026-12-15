@@ -5,9 +5,9 @@
  * Grid/List and the scope control show only while a search is in play.
  */
 import {
-  DISTANCE_PRESETS, DURATION_PRESETS, EMPTY_RANGE, IO_OPTIONS, TSS_PRESETS, dateRangeText, datePresets, formatKm, noRange, rangeText, toggleType, typeFilterOptions,
+  DISTANCE_PRESETS, DURATION_PRESETS, ELEVATION_PRESETS, EMPTY_RANGE, IO_OPTIONS, TSS_PRESETS, dateRangeText, datePresets, formatKm, formatMeters, noRange, rangeText, toggleType, typeFilterOptions,
 } from '~/utils/trainingFilters'
-import { DISTANCE_MAX, DURATION_MAX, TSS_MAX, useTrainingSearchStore, type SearchIo, type SearchScope, type SearchView } from '~/stores/trainingSearch'
+import { DISTANCE_MAX, DURATION_MAX, ELEVATION_MAX, TSS_MAX, useTrainingSearchStore, type SearchIo, type SearchScope, type SearchView } from '~/stores/trainingSearch'
 
 const emit = defineEmits<{ addWorkout: [] }>()
 
@@ -27,7 +27,7 @@ const scopes: { value: SearchScope, label: string }[] = [
 
 // ── Chip models ──────────────────────────────────────────────────────────────
 
-const { tss, duration, distance, dates } = storeToRefs(search)
+const { tss, duration, distance, elevation, dates } = storeToRefs(search)
 const DATE_PRESETS = computed(datePresets)
 </script>
 
@@ -99,6 +99,12 @@ const DATE_PRESETS = computed(datePresets)
       <FilterChip v-model="distance" icon="i-heroicons-map-pin" title="Distance" :empty="EMPTY_RANGE" :applied="!noRange(distance)" :format="r => rangeText(r, formatKm)">
         <template #default="{ draft, set }">
           <RangeSliders :model-value="draft" :max="DISTANCE_MAX" :step="5" :format="formatKm" :presets="DISTANCE_PRESETS" @update:model-value="set" />
+        </template>
+      </FilterChip>
+
+      <FilterChip v-model="elevation" icon="i-heroicons-arrow-trending-up" title="Elevation" :empty="EMPTY_RANGE" :applied="!noRange(elevation)" :format="r => rangeText(r, formatMeters)">
+        <template #default="{ draft, set }">
+          <RangeSliders :model-value="draft" :max="ELEVATION_MAX" :step="100" :format="formatMeters" :presets="ELEVATION_PRESETS" @update:model-value="set" />
         </template>
       </FilterChip>
 

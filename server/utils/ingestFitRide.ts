@@ -101,6 +101,7 @@ export async function ingestFitRide(input: IngestFitRideInput): Promise<IngestFi
         name,
         durationMinutes,
         distanceKm,
+        elevationGainM: fields.elevationGainM,
         tss: fields.tss,
         rpe: null,
         notes: null,
@@ -124,6 +125,7 @@ export async function ingestFitRide(input: IngestFitRideInput): Promise<IngestFi
       .set({
         durationMinutes,
         distanceKm,
+        elevationGainM: fields.elevationGainM,
         tss: fields.tss,
         rideType,
         fitData: fields.fitData,
