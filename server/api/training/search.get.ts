@@ -84,7 +84,10 @@ export default defineEventHandler(async (event): Promise<TrainingSearchResponse>
     if (!inRange((ride ? ride.durationMinutes : plan?.durationMinutes) ?? 0, dur)) continue
 
     if (!inRange(ride?.distanceKm ?? 0, dist)) continue
-    if (!inRange(ride?.elevationGainM ?? 0, elev)) continue
+    // Plans and rides with unknown elevation must not read as 0 m ("flat"): with a bound set, require a known value.
+    if (elev.min != null || elev.max != null) {
+      if (ride?.elevationGainM == null || !inRange(ride.elevationGainM, elev)) continue
+    }
 
     if (types && !types.has(plan?.type ?? (ride?.rideType === 'outdoor' ? 'outdoor' : ''))) continue
 

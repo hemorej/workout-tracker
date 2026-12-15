@@ -36,3 +36,8 @@ test('missing samples are skipped', () => {
   const gain = computeElevationGain(sparse)!
   assert.ok(gain >= 190 && gain <= 200, `got ${gain}`)
 })
+
+test('very short series are not smoothed flat', () => {
+  assert.equal(computeElevationGain([100, 200, 300]), 200)
+  assert.equal(computeElevationGain([100, 101]), 1)
+})

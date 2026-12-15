@@ -9,8 +9,12 @@
  * `parseFitFile` the app uses. Default dirs:
  *   - .data/fit-files                      (webhook / Zwift-daemon storage: <id>-<date>.fit, zwift-<hash>-<date>.fit)
  *   - ~/Documents/Zwift/Activities         (YYYY-MM-DD-HH-MM-SS.fit)
- * Override with FIT_DIRS=/a,/b. A file is matched to a workout by the
- * YYYY-MM-DD in its name; if several share a day the largest wins.
+ * Override with FIT_DIRS=/a,/b. Files are matched to a workout by the
+ * YYYY-MM-DD in their name, then confirmed by DURATION: every candidate file for
+ * the day is parsed and the one whose rounded minutes equal the workout's
+ * duration_minutes (the ingest's own rounding) is used. No match (e.g. duration
+ * edited by hand, or two different rides that day) ⇒ skipped and listed, never
+ * guessed — the same ride stored in two dirs is fine, both match.
  *
  * Source 2 (opt-in, STRAVA=1): for rides still null after the FIT pass that have
  * a `strava_activity_id`, read Strava's `total_elevation_gain` (one
@@ -30,7 +34,7 @@
  * Run `pnpm db:migrate` first (adds the elevation_gain_m column).
  */
 
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Pool } from 'pg'
@@ -52,9 +56,9 @@ if (!process.env.DATABASE_URL) {
   process.exit(1)
 }
 
-/** date → candidate FIT paths, largest first. */
+/** date → candidate FIT paths (every file whose name carries that date). */
 async function indexFitFiles(): Promise<Map<string, string[]>> {
-  const byDate = new Map<string, { path: string, size: number }[]>()
+  const byDate = new Map<string, string[]>()
   for (const dir of FIT_DIRS) {
     let names: string[]
     try {
@@ -70,15 +74,14 @@ async function indexFitFiles(): Promise<Map<string, string[]>> {
       const m = name.match(/(?:^|[-_])(\d{4}-\d{2}-\d{2})(?:-\d{2}-\d{2}-\d{2})?\.fit$/i)
       if (!m) continue
       const path = join(dir, name)
-      const { size } = await stat(path)
       const list = byDate.get(m[1]!) ?? []
-      list.push({ path, size })
+      list.push(path)
       byDate.set(m[1]!, list)
       n++
     }
     console.log(`  ${dir}: ${n} FIT file(s)`)
   }
-  return new Map([...byDate].map(([d, l]) => [d, l.sort((a, b) => b.size - a.size).map((f) => f.path)]))
+  return byDate
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -97,7 +100,7 @@ async function stravaAccessToken(): Promise<string> {
   return ((await res.json()) as { access_token: string }).access_token
 }
 
-interface Row { id: number, date: string, name: string, stravaId: string | null }
+interface Row { id: number, date: string, name: string, durationMinutes: number, stravaId: string | null }
 
 async function main() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL })
@@ -110,12 +113,12 @@ async function main() {
     process.exit(1)
   }
 
-  const { rows: todo } = await pool.query<{ id: number, date: string, name: string, strava_activity_id: string | null }>(
-    `SELECT id, date::text AS date, name, strava_activity_id::text AS strava_activity_id
+  const { rows: todo } = await pool.query<{ id: number, date: string, name: string, duration_minutes: number, strava_activity_id: string | null }>(
+    `SELECT id, date::text AS date, name, duration_minutes, strava_activity_id::text AS strava_activity_id
      FROM workouts WHERE user_id = $1 AND elevation_gain_m IS NULL ORDER BY date ASC`,
     [userId],
   )
-  const rows: Row[] = todo.map((r) => ({ id: r.id, date: r.date, name: r.name, stravaId: r.strava_activity_id }))
+  const rows: Row[] = todo.map((r) => ({ id: r.id, date: r.date, name: r.name, durationMinutes: r.duration_minutes, stravaId: r.strava_activity_id }))
   console.log(`${rows.length} workout(s) without elevation. Indexing FIT files:`)
   const filesByDate = await indexFitFiles()
 
@@ -133,13 +136,28 @@ async function main() {
       continue
     }
     try {
-      const metrics = await parseFitFile(await readFile(paths[0]!), PARSE_FTP)
-      if (metrics.elevationGainM == null) {
+      // Pick the file that is THIS workout (duration match), not just the biggest one that day.
+      let match: Awaited<ReturnType<typeof parseFitFile>> | null = null
+      for (const path of paths) {
+        try {
+          const metrics = await parseFitFile(await readFile(path), PARSE_FTP)
+          if (Math.max(1, Math.round(metrics.durationSeconds / 60)) === w.durationMinutes) {
+            match = metrics
+            break
+          }
+        }
+        catch { /* unparseable candidate (e.g. an unfinished ride) — try the next */ }
+      }
+      if (!match) {
+        failed.push(`${label(w)}  no FIT file for that day matches ${w.durationMinutes} min — skipped`)
+        continue
+      }
+      if (match.elevationGainM == null) {
         noAltitude.push(`${label(w)}  FIT has no altitude data`)
         continue
       }
-      found.set(w.id, { m: metrics.elevationGainM, source: 'fit' })
-      console.log(`  ${DRY_RUN ? '·' : '✓'} ${label(w)}  ${String(metrics.elevationGainM).padStart(5)} m  (fit)`)
+      found.set(w.id, { m: match.elevationGainM, source: 'fit' })
+      console.log(`  ${DRY_RUN ? '·' : '✓'} ${label(w)}  ${String(match.elevationGainM).padStart(5)} m  (fit)`)
     }
     catch (err) {
       failed.push(`${label(w)}  parse failed: ${(err as Error).message}`)

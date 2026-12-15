@@ -246,8 +246,9 @@ async function handleSubmit() {
     date: form.date,
     name: form.name.trim(),
     durationMinutes: Math.round(form.durationMinutes),
-    distanceKm: form.distanceKm !== null ? Math.round(form.distanceKm * 10) / 10 : null,
-    elevationGainM: form.elevationGainM !== null ? Math.round(form.elevationGainM) : null,
+    // v-model.number leaves '' when a number input is cleared — that must save as null (unknown), not 0.
+    distanceKm: typeof form.distanceKm === 'number' ? Math.round(form.distanceKm * 10) / 10 : null,
+    elevationGainM: typeof form.elevationGainM === 'number' ? Math.round(form.elevationGainM) : null,
     tss: Math.round(form.tss),
     rpe: form.rpe,
     notes: notes.value.trim() || null,

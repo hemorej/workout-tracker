@@ -3,7 +3,8 @@
  *
  * Raw barometric/GPS altitude is noisy, so summing every positive delta
  * inflates the total badly on a flat ride. Two guards: a centred moving
- * average over `SMOOTHING_WINDOW` samples, then a hysteresis threshold — a
+ * average over `SMOOTHING_WINDOW` samples (skipped for series shorter than the
+ * window, where every window would span the whole series and flatten it), then a hysteresis threshold — a
  * climb only counts once altitude has risen `MIN_RISE_M` above the last
  * confirmed low point. Samples may be sparse (`undefined`/NaN are skipped).
  *
@@ -18,8 +19,8 @@ export function computeElevationGain(altitudes: (number | undefined | null)[]): 
   if (samples.length < 2) return null
 
   const half = Math.floor(SMOOTHING_WINDOW / 2)
-  const smooth: number[] = []
-  for (let i = 0; i < samples.length; i++) {
+  const smooth: number[] = samples.length < SMOOTHING_WINDOW ? [...samples] : []
+  for (let i = 0; smooth.length < samples.length; i++) {
     const lo = Math.max(0, i - half)
     const hi = Math.min(samples.length - 1, i + half)
     let sum = 0
