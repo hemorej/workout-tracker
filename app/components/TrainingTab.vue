@@ -517,7 +517,7 @@ const isEmpty = computed(() => !training.isLoading && !training.error && trainin
         @dragend="endDrag"
       >
         <!-- Sticky day header; its first cell doubles as the older-weeks fallback button -->
-        <div class="sticky z-[5] grid grid-cols-[150px_repeat(7,minmax(0,1fr))] gap-1.5 rounded-t-xl bg-white px-2.5 pb-2 pt-2.5" style="top: calc(var(--app-sticky-h, 0px) + var(--training-search-h, 0px))">
+        <div class="sticky z-[5] grid grid-cols-[196px_repeat(7,minmax(0,1fr))] gap-1.5 rounded-t-xl bg-white px-2.5 pb-2 pt-2.5" style="top: calc(var(--app-sticky-h, 0px) + var(--training-search-h, 0px))">
           <button
             v-if="!searching && training.hasOlder"
             type="button"

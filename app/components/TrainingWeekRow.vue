@@ -28,13 +28,15 @@ const emit = defineEmits<{ action: [DayAction] }>()
 const isCurrent = computed(() => props.week.days.some(d => d.isToday))
 const isPast = computed(() => !isCurrent.value && props.week.days[6]!.isPast)
 const weekNumber = computed(() => isoWeek(props.week.monday))
-const showWeekNumber = computed(() => isCurrent.value || weekNumber.value % 2 === 1)
 
 // Without a draft the store's own day objects are passed through, so a cell whose day didn't change doesn't re-render.
 const shownDays = computed(() => withDraft(props.week.days, props.draft))
 const totals = computed(() => weekTotals(shownDays.value))
 const savedPlannedTss = computed(() => weekTotals(props.week.days).plannedTss)
-const progress = computed(() => (totals.value.plannedTss ? Math.min(1, totals.value.doneTss / totals.value.plannedTss) : 0))
+// Uncapped % for the label; the fill width is capped and the fill darkens once the target is passed.
+const pct = computed(() => (totals.value.plannedTss ? Math.round((totals.value.doneTss / totals.value.plannedTss) * 100) : 0))
+const hasBar = computed(() => isCurrent.value && totals.value.plannedTss > 0)
+const showRidden = computed(() => isCurrent.value || isPast.value)
 
 const matchCount = computed(() => props.matches ? props.week.days.filter(d => props.matches!.has(d.date)).length : 0)
 </script>
@@ -42,48 +44,77 @@ const matchCount = computed(() => props.matches ? props.week.days.filter(d => pr
 <template>
   <div
     :data-week="week.monday"
-    class="grid grid-cols-[150px_repeat(7,minmax(0,1fr))] gap-1.5 px-2.5 transition-opacity"
+    class="grid grid-cols-[196px_repeat(7,minmax(0,1fr))] gap-1.5 px-2.5 transition-opacity"
     :class="[
-      isCurrent ? 'bg-orange-100 py-3.5 shadow-[inset_4px_0_0_#ea580c]' : 'pb-2.5 pt-2',
+      'py-3.5',
+      isCurrent && 'bg-orange-100 shadow-[inset_4px_0_0_#ea580c]',
       suggestLabel && 'rounded-xl border-[1.5px] border-dashed border-orange-400',
       generating && suggestLabel && 'opacity-60',
     ]"
   >
     <!-- Week label -->
-    <div class="flex flex-col items-stretch justify-start py-1.5 pl-1.5 pr-3" :class="isCurrent ? 'gap-[3px]' : 'gap-0.5'">
-      <span v-if="isCurrent" class="text-[10.5px] font-bold uppercase tracking-[.1em] text-orange-600">This week</span>
-      <span class="flex items-baseline justify-between gap-2">
-        <span class="text-xs font-semibold uppercase tracking-[.08em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-500'">{{ formatWeekRange(week.monday) }}</span>
+    <div class="flex flex-col items-stretch justify-start py-1.5 pl-1.5 pr-3">
+      <span v-if="isCurrent" class="sr-only">This week</span>
+      <!-- Row 1: dates + week pill -->
+      <span class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium" :class="isCurrent ? 'text-orange-800' : 'text-stone-500'">{{ formatWeekRange(week.monday) }}</span>
         <span
-          v-if="showWeekNumber"
-          class="tabular text-[10px] font-medium tracking-[.04em]"
-          :class="isCurrent ? 'text-orange-700' : 'text-stone-500'"
+          class="tabular rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+          :class="isCurrent ? 'bg-orange-600 text-white' : isPast ? 'bg-stone-100 text-stone-600' : 'border border-dashed border-stone-300 bg-white text-stone-600'"
         ><span aria-hidden="true">W{{ weekNumber }}</span><span class="sr-only">Week {{ weekNumber }}</span></span>
       </span>
-      <span v-if="suggestLabel" class="self-start">
+      <span v-if="suggestLabel" class="mt-1 self-start">
         <span v-if="generating" class="inline-flex items-center gap-1 rounded-md bg-orange-100 px-[7px] py-0.5 text-[10.5px] font-semibold text-orange-700">
           <UIcon name="i-heroicons-arrow-path" class="size-2.5 animate-spin" />Generating…
         </span>
         <span v-else class="inline-block rounded-md bg-orange-100 px-[7px] py-0.5 text-[10.5px] font-semibold text-orange-700">{{ suggestLabel }}</span>
       </span>
-      <span class="tabular font-bold text-stone-800" :class="isCurrent ? 'text-[20px]' : 'text-[17px]'">
-        <template v-if="isCurrent">{{ totals.doneTss }} / {{ totals.plannedTss }}</template>
-        <template v-else>{{ isPast ? totals.doneTss : totals.plannedTss }}</template>
-        <span class="text-[11px] font-medium text-stone-500">
-          {{ isCurrent || isPast ? ' TSS' : ' TSS planned' }}
+      <span v-if="matches" class="mt-1 text-xs font-semibold text-amber-700">{{ matchCount }} match{{ matchCount === 1 ? '' : 'es' }}</span>
+      <!-- Row 2: TSS block + stats stack -->
+      <span class="mt-2 flex items-end justify-between gap-2.5">
+        <span class="flex flex-col gap-1">
+          <span class="tabular text-[32px] font-extrabold leading-none tracking-[-0.03em]" :class="showRidden ? 'text-stone-900' : 'text-stone-500'">{{ showRidden ? totals.doneTss : totals.plannedTss }}</span>
+          <span class="text-[10px] font-bold tracking-[.06em] text-stone-500">
+            {{ isCurrent ? `OF ${totals.plannedTss} TSS` : isPast ? 'TSS' : 'TSS PLANNED' }}
+          </span>
+          <span
+            v-if="draft && suggestLabel && savedPlannedTss !== totals.plannedTss"
+            class="tabular text-[11px] text-stone-400"
+          >was {{ savedPlannedTss }}</span>
+        </span>
+        <span class="tabular flex flex-col items-end gap-[3px] text-[13px] font-medium text-stone-700">
+          <span class="flex items-center gap-[7px]">
+            <span class="flex w-4 justify-center text-stone-400" aria-hidden="true"><UIcon name="i-heroicons-clock" class="size-3.5" /></span>
+            <span class="min-w-[58px] text-right"><span class="sr-only">Duration </span>{{ formatMinutes(showRidden ? totals.doneMinutes : totals.plannedMinutes) }}</span>
+          </span>
+          <template v-if="showRidden">
+            <span class="flex items-center gap-[7px]">
+              <span class="flex w-4 justify-center text-stone-400" aria-hidden="true"><BikeLogo :size="17" :stroke-width="30" simple /></span>
+              <span class="min-w-[58px] text-right"><span class="sr-only">Distance </span>{{ Math.round(totals.km) }} km</span>
+            </span>
+            <span v-if="totals.elevation > 0" class="flex items-center gap-[7px]">
+              <span class="flex w-4 justify-center text-stone-400" aria-hidden="true"><MountainIcon class="size-3.5" /></span>
+              <span class="min-w-[58px] text-right"><span class="sr-only">Elevation </span>{{ Math.round(totals.elevation).toLocaleString('en-US') }} m</span>
+            </span>
+          </template>
         </span>
       </span>
+      <!-- Row 3: progress (current week). Other rows keep an invisible spacer so every row is the same height. -->
       <span
-        v-if="draft && suggestLabel && savedPlannedTss !== totals.plannedTss"
-        class="text-[11px] tabular text-stone-400"
-      >was {{ savedPlannedTss }}</span>
-      <span v-if="isCurrent" class="mb-px mt-[3px] block h-1.5 overflow-hidden rounded-[3px] bg-stone-200" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100">
-        <span class="block h-full rounded-[3px] bg-orange-600" :style="{ width: `${progress * 100}%` }" />
-      </span>
-      <span v-if="matches" class="text-xs font-semibold text-amber-700">{{ matchCount }} match{{ matchCount === 1 ? '' : 'es' }}</span>
-      <span class="text-xs text-stone-600">
-        <template v-if="isCurrent || isPast">{{ formatMinutes(totals.doneMinutes) }} · {{ Math.round(totals.km) }} km<template v-if="totals.elevation > 0"> · {{ Math.round(totals.elevation).toLocaleString('en-US') }} m</template></template>
-        <template v-else>{{ formatMinutes(totals.plannedMinutes) }} planned</template>
+        class="mt-2.5 flex items-center gap-2"
+        :class="!hasBar && 'invisible'"
+        :aria-hidden="!hasBar || undefined"
+      >
+        <span
+          class="block h-1.5 flex-1 overflow-hidden rounded-[3px] bg-orange-200"
+          role="progressbar"
+          :aria-valuenow="pct"
+          aria-valuemin="0"
+          :aria-valuemax="Math.max(100, pct)"
+        >
+          <span class="block h-full rounded-[3px]" :class="pct > 100 ? 'bg-orange-800' : 'bg-orange-600'" :style="{ width: `${Math.min(100, pct)}%` }" />
+        </span>
+        <span class="tabular text-[11px] font-bold text-orange-800">{{ pct }}%</span>
       </span>
     </div>
     <!-- Days -->
