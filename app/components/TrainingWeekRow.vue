@@ -44,7 +44,7 @@ const matchCount = computed(() => props.matches ? props.week.days.filter(d => pr
 <template>
   <div
     :data-week="week.monday"
-    class="grid grid-cols-[196px_repeat(7,minmax(0,1fr))] gap-1.5 px-2.5 transition-opacity"
+    class="grid grid-cols-[196px_repeat(7,minmax(0,1fr))] gap-0 px-2.5 transition-opacity"
     :class="[
       'py-3.5',
       isCurrent && 'bg-orange-100 shadow-[inset_4px_0_0_#ea580c]',
