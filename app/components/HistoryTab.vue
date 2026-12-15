@@ -4,7 +4,7 @@
  *
  * Two views behind one sub-tab bar:
  *  - Week / Month / Year — aggregated ride totals (TSS, hours, distance,
- *    ride count) grouped by the selected period, from GET /api/history.
+ *    elevation, ride count) grouped by the selected period, from GET /api/history.
  *  - ⚡️PBs — the power-bests panel: best-ever power for each duration,
  *    grouped into effort bands (Sprint … Endurance), with a bar scaled to a
  *    fixed %FTP ceiling and a notch marking the last-8-weeks best.

@@ -152,7 +152,7 @@ const validationError = ref<string | null>(null)
 // ── Manual FIT file upload (optional) ───────────────────────────────────
 // Reuses POST /api/fit/upload — the same endpoint and response shape the
 // "Mark as completed" indoor/virtual upload flow uses (see [[tab]].vue) —
-// to auto-fill duration/distance/TSS/power bests from a locally-picked FIT
+// to auto-fill duration/distance/elevation/TSS/power bests from a locally-picked FIT
 // file, without needing a matched Strava/Wahoo activity.
 interface ParsedFitUpload {
   tss: number
@@ -194,7 +194,7 @@ async function onFitFileSelected(event: Event) {
 
     toast.add({
       title: 'FIT file parsed',
-      description: 'Duration, distance, TSS, and power bests were filled in — review before saving.',
+      description: 'Duration, distance, elevation, TSS, and power bests were filled in — review before saving.',
       color: 'success',
     })
   }
@@ -307,14 +307,14 @@ async function handleSubmit() {
       />
     </UFormField>
 
-    <!-- FIT file upload (optional) — auto-fills duration/distance/TSS/power
+    <!-- FIT file upload (optional) — auto-fills duration/distance/elevation/TSS/power
          bests below, same parser and response shape as the "Mark as
          completed" upload flow (see onFitFileSelected). -->
     <div class="rounded-lg border border-dashed border-stone-200 bg-stone-50 px-4 py-3">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-xs font-semibold text-stone-500 uppercase tracking-wide">FIT file (optional)</p>
-          <p class="text-xs text-stone-400 mt-0.5">Auto-fills duration, distance, TSS, and power bests.</p>
+          <p class="text-xs text-stone-400 mt-0.5">Auto-fills duration, distance, elevation, TSS, and power bests.</p>
         </div>
         <button
           type="button"

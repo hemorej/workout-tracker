@@ -95,10 +95,10 @@ sprocket/
 │
 ├── shared/
 │   ├── types/                  ← session.d.ts (UserSession augmentation), training.ts (Training tab + API types)
-│   └── utils/                  ← zwo, rideMatch, powerBestRules, exactIds (+ tests), dates
+│   └── utils/                  ← zwo, rideMatch, powerBestRules, exactIds, elevation (+ tests), dates
 ├── scripts/
 │   ├── reset-password.ts       ← CLI utility to reset a user's password (AdonisJS Scrypt)
-│   ├── backfill-*.ts, gen-*-sql.ts ← One-off historical backfills / recovery SQL generators, kept for reference
+│   ├── backfill-*.ts, gen-*-sql.ts ← One-off historical backfills / recovery SQL generators, kept for reference (`backfill-elevation.ts` fills `elevation_gain_m` from local FIT files, Strava opt-in)
 │   ├── fix-segment-effort-ids.ts ← One-off cleanup of segment-effort ids stored with lost precision
 │   └── check-new-publishers.mjs ← CI supply-chain check for newly published dependency versions
 ├── daemons/                    ← Go: Mac-side Zwift daemons (see Local Zwift daemons)
@@ -264,6 +264,7 @@ UPDATE users SET initial_ctl = 44, initial_atl = 44 WHERE email = 'you@example.c
 | `name` | text | Required |
 | `duration_minutes` | integer | > 0 |
 | `distance_km` | real | Optional, ≥ 0 (null for rows logged before this field existed) |
+| `elevation_gain_m` | integer | Optional total ascent in metres, ≥ 0. From the FIT file (device `total_ascent`, else computed from smoothed altitude records) or entered manually; null = unknown (older rows until `backfill-elevation.ts`, FIT files with no altitude) |
 | `tss` | integer | ≥ 0 |
 | `rpe` | integer | Optional, 1–10 |
 | `notes` | text | Optional |
@@ -373,7 +374,7 @@ All routes require a valid session cookie except `/api/auth/login`, `/api/auth/r
 | POST | `/api/auth/login` | Login with email + password |
 | POST | `/api/auth/logout` | Clear session cookie |
 | GET | `/api/training/days?from=&to=` | Whole Monday–Sunday weeks of plan + ride + CTL/ATL/TSB, plus summary |
-| GET | `/api/training/search` | Search rides and plans (`q`, `scope`, `io`, `tss`, `dur`, `dist`, `date`, `types`) |
+| GET | `/api/training/search` | Search rides and plans (`q`, `scope`, `io`, `tss`, `dur`, `dist`, `elev`, `date`, `types`) |
 | POST | `/api/workouts` | Log a new workout |
 | GET | `/api/workouts/:id` | One workout's FIT-derived `fitData` + `laps` (omitted from the day payloads) |
 | PATCH | `/api/workouts/:id` | Edit a logged workout (full replace of the editable columns) |
@@ -381,7 +382,7 @@ All routes require a valid session cookie except `/api/auth/login`, `/api/auth/r
 | PUT | `/api/planned-workouts` | Upsert one planned workout (only the fields sent are overwritten) |
 | PUT | `/api/planned-workouts/batch` | Transactional multi-upsert/delete (Suggest plan Apply / Undo) |
 | DELETE | `/api/planned-workouts/:date` | Delete a planned workout by date |
-| GET | `/api/history?groupBy=week\|month\|year` | Aggregated history periods + power bests panel |
+| GET | `/api/history?groupBy=week\|month\|year` | Aggregated history periods (TSS, hours, km, elevation) + power bests panel |
 | GET | `/api/metrics/series?weeks=8` | Daily CTL/TSB series for charting |
 | GET | `/api/users/me` · PUT `/api/users/me` | Read / update weight, training plan |
 | GET | `/api/ftp/current` | Current FTP (latest `ftp_watts` marker, fallback 230) |
@@ -416,6 +417,7 @@ All routes require a valid session cookie except `/api/auth/login`, `/api/auth/r
         "name": "Morning Ride",
         "durationMinutes": 60,
         "distanceKm": 32.4,
+        "elevationGainM": 412,
         "tss": 80,
         "rpe": 7,
         "notes": "Felt strong in the second half.",
@@ -445,7 +447,7 @@ Without `from`, the window is last week, the current week and the next two, exte
 
 ## Strava integration
 
-Single-user flow — there's no in-app OAuth flow. `server/utils/strava.ts` exchanges a long-lived `STRAVA_REFRESH_TOKEN` for a short-lived access token (cached in-process, refreshed as needed) and exposes `fetchRecentStravaRides()`. `GET /api/strava/recent-rides` returns the last 3 `Ride`/`VirtualRide` activities for the completed-workout picker, supplying the ride *title* and outdoor/trainer classification. TSS, duration, distance and power bests always come from a parsed FIT file (Wahoo API or manual upload) since Strava's own NP/TSS formula doesn't match the user's bike computer. Strava also powers the tracked-segments feature (needs a Strava subscription for effort history).
+Single-user flow — there's no in-app OAuth flow. `server/utils/strava.ts` exchanges a long-lived `STRAVA_REFRESH_TOKEN` for a short-lived access token (cached in-process, refreshed as needed) and exposes `fetchRecentStravaRides()`. `GET /api/strava/recent-rides` returns the last 3 `Ride`/`VirtualRide` activities for the completed-workout picker, supplying the ride *title* and outdoor/trainer classification. TSS, duration, distance, elevation and power bests always come from a parsed FIT file (Wahoo API or manual upload) since Strava's own NP/TSS formula doesn't match the user's bike computer. Strava also powers the tracked-segments feature (needs a Strava subscription for effort history).
 
 To (re)acquire a refresh token: register an app at [strava.com/settings/api](https://www.strava.com/settings/api) with Authorization Callback Domain `localhost`, visit the OAuth authorize URL with `scope=activity:read_all`, approve, copy the `code` param from the (failed-to-load) `localhost` redirect, then `POST https://www.strava.com/oauth/token` with `client_id`, `client_secret`, `code`, `grant_type=authorization_code` to get the initial token pair.
 
