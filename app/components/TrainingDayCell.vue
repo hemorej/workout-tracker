@@ -5,7 +5,8 @@
  * drag and keyboard handling through attributes/events on this root <button>
  * (found by `data-date`).
  *
- * A 92px card with name + TSS/duration/TSB. Desktop/tablet only — phones show
+ * A 128px open column (no card: a left divider separates days) with name + TSS stacked over
+ * duration, and the TSB chip. Only the Today cell is a real card. Desktop/tablet only — phones show
  * TrainingWeekPager instead.
  */
 import type { TrainingDay } from '#shared/types/training'
@@ -54,15 +55,12 @@ const tssText = computed(() => {
   return plannedTss.value != null ? String(plannedTss.value) : null
 })
 const short = computed(() => fellShort(props.day))
-/** Ridden: "1h 28m". Planned: plain minutes ("60m") — it has to share the line with TSS and the TSB chip. */
+/** "1h 28m" for ridden and planned days alike; it sits under the TSS, so it has the width. */
 const minutesText = computed(() => {
   if (state.value === 'ridden') return formatMinutes(props.day.ride!.durationMinutes)
   const planned = props.day.plan?.durationMinutes
-  return planned ? `${planned}m` : null
+  return planned ? formatMinutes(planned) : null
 })
-
-/** The "TSS" unit drops out when three-digit numbers would overflow the 4-item bottom line. */
-const showTssUnit = computed(() => (tssText.value?.length ?? 0) + (minutesText.value?.length ?? 0) <= 5)
 
 const hasPowerBest = computed(() => (props.day.ride?.powerBests.length ?? 0) > 0)
 const tsbText = computed(() => `${props.tsb > 0 ? '+' : ''}${Math.round(props.tsb)}`)
@@ -83,20 +81,20 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
     :aria-label="ariaLabel"
     :aria-current="today ? 'date' : undefined"
     :aria-expanded="open"
-    class="cell relative flex w-full flex-col overflow-hidden border text-left outline-none transition-[box-shadow,border-color,opacity]"
+    class="cell relative flex w-full flex-col overflow-hidden border-l text-left outline-none transition-[box-shadow,background-color,opacity]"
     :class="[
       'h-[128px]',
       today
-        ? 'z-[1] gap-1 rounded-[11px] border-transparent bg-stone-900 px-2.5 py-2 shadow-[0_10px_24px_rgba(28,25,23,.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
-        : 'gap-1 rounded-[9px] py-[7px] pl-2.5 pr-2 focus-visible:border-orange-300 focus-visible:shadow-[0_0_0_3px_#ffedd5]',
-      !today && state === 'ridden' && 'border-[#f0eeec] bg-white shadow-[0_1px_2px_rgba(28,25,23,.04)]',
-      !today && state === 'planned' && (currentWeek ? 'border-[1.5px] border-dashed border-stone-300 bg-white' : 'border-[1.5px] border-dashed border-stone-200 bg-[#fcfcfb]'),
-      !today && state === 'missed' && 'border-[1.5px] border-dashed border-rose-200',
-      !today && state === 'rest' && 'border-transparent',
-      matched && (today ? 'ring-[1.5px] ring-amber-300' : 'border-[1.5px] !border-amber-300'),
+        ? 'z-[1] gap-1 rounded-[11px] border-l-transparent bg-stone-900 px-2.5 py-2 shadow-[0_10px_24px_rgba(28,25,23,.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+        : [
+          'gap-[5px] pb-2 pl-3.5 pr-3 pt-1.5 focus-visible:rounded-[9px] focus-visible:bg-orange-50/70 focus-visible:shadow-[inset_0_0_0_1.5px_#fdba74]',
+          currentWeek ? 'border-orange-200' : 'border-stone-200',
+        ],
+      draggable && !today && 'cursor-grab',
+      matched && (today ? 'ring-[1.5px] ring-amber-300' : 'rounded-[9px] shadow-[inset_0_0_0_1.5px_#fcd34d]'),
       matched === false && 'opacity-25',
-      !today && (open ? 'border-orange-300 shadow-[0_0_0_3px_#ffedd5]' : 'hover:border-orange-300 hover:shadow-[0_0_0_3px_#ffedd5]'),
-      dropTarget && (today ? 'ring-[1.5px] ring-[var(--ui-primary)]' : '!bg-orange-50 !shadow-[inset_0_0_0_1.5px_var(--ui-primary)]'),
+      !today && (open ? 'rounded-[9px] bg-orange-50/70 shadow-[inset_0_0_0_1.5px_#fdba74]' : 'hover:rounded-[9px] hover:bg-orange-50/70 hover:shadow-[inset_0_0_0_1.5px_#fdba74]'),
+      dropTarget && (today ? 'ring-[1.5px] ring-[var(--ui-primary)]' : 'rounded-[9px] !bg-orange-50 !shadow-[inset_0_0_0_1.5px_var(--ui-primary)]'),
       dragging && 'opacity-40',
     ]"
   >
@@ -105,14 +103,14 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
 
     <!-- Top line: date · markers · zone badge -->
     <span v-if="!today" class="flex items-center gap-1">
-      <span class="text-xs font-semibold tabular text-stone-600">{{ dateLabel }}</span>
+      <span class="text-xs font-bold tabular text-stone-600">{{ dateLabel }}</span>
       <span class="flex-1" />
       <UIcon v-if="notes" name="i-heroicons-bars-3-bottom-left" class="size-3 text-amber-600" />
       <span v-if="hasPowerBest" class="text-[11px] font-bold text-[#3F6212]" aria-hidden="true">★</span>
       <span
         v-if="state !== 'rest'"
         class="inline-flex h-[17px] w-[22px] shrink-0 items-center justify-center rounded border text-[10.5px] font-bold"
-        :class="[zoneClass(zone), state === 'missed' && 'opacity-50']"
+        :class="state === 'missed' ? 'border-stone-300 bg-stone-100 text-stone-600' : zoneClass(zone)"
       ><ZoneIcon :type="zone" class="size-3 text-[10.5px]" /></span>
     </span>
 
@@ -165,9 +163,9 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
     <!-- Name -->
     <span
       v-if="!today"
-      class="text-[12.5px] leading-[1.3]"
+      class="text-[13px] leading-[1.3]"
       :class="[
-        snippet ? 'line-clamp-1' : 'line-clamp-2',
+        snippet ? 'line-clamp-1' : 'line-clamp-3',
         state === 'ridden' && 'font-semibold text-stone-800',
         state === 'planned' && 'font-medium text-stone-600',
         state === 'missed' && 'font-medium text-stone-500',
@@ -176,17 +174,19 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
     ><HighlightedText :text="name" :query="query" /></span>
     <span v-if="snippet && !today" class="line-clamp-1 text-[11.5px] leading-[1.3] text-stone-600"><HighlightedText :text="snippet" :query="query" /></span>
 
-    <!-- Bottom line -->
-    <span v-if="state !== 'rest' && !today" class="flex mt-auto items-center gap-1 whitespace-nowrap">
-      <span
-        v-if="tssText"
-        class="text-xs font-semibold tabular"
-        :class="[
-          state === 'missed' ? 'text-stone-400 line-through' : short ? 'text-amber-700' : state === 'planned' ? 'text-stone-500' : 'text-stone-700',
-        ]"
-      >{{ tssText }}<template v-if="state === 'planned' && showTssUnit"> TSS</template></span>
-      <span v-if="state === 'missed'" class="text-[10.5px] font-bold uppercase tracking-[.06em] text-rose-600">Missed</span>
-      <span v-else-if="minutesText" class="whitespace-nowrap text-[11px] tabular text-stone-500">{{ minutesText }}</span>
+    <!-- Bottom block: TSS stacked over duration, TSB chip pushed right -->
+    <span v-if="state !== 'rest' && !today" class="mt-auto flex items-end gap-1.5 whitespace-nowrap">
+      <span class="flex flex-col">
+        <span
+          v-if="tssText"
+          class="text-[20px] font-extrabold leading-none tracking-[-0.02em] tabular"
+          :class="[
+            state === 'missed' ? 'text-stone-500 line-through' : short ? 'text-amber-700' : state === 'planned' ? 'text-stone-600' : 'text-stone-900',
+          ]"
+        >{{ tssText }}</span>
+        <span v-if="state === 'missed'" class="text-[10.5px] font-bold uppercase tracking-[.06em] text-rose-600" :class="tssText && 'mt-px'">Missed</span>
+        <span v-else-if="minutesText" class="mt-px text-[11.5px] tabular text-stone-500">{{ minutesText }}</span>
+      </span>
       <span class="flex-1" />
       <span
         v-if="state === 'planned'"
