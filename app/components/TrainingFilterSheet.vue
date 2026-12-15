@@ -3,15 +3,15 @@
  * Mobile filter sheet (M5): every search filter in one bottom sheet. Changes
  * apply live — the footer button just closes it and shows the running count.
  */
-import { DISTANCE_MAX, DURATION_MAX, TSS_MAX, useTrainingSearchStore, type SearchIo } from '~/stores/trainingSearch'
+import { DISTANCE_MAX, DURATION_MAX, ELEVATION_MAX, TSS_MAX, useTrainingSearchStore, type SearchIo } from '~/stores/trainingSearch'
 import {
-  DISTANCE_PRESETS, DURATION_PRESETS, IO_OPTIONS, TSS_PRESETS, datePresets, formatKm, toggleType, typeFilterOptions,
+  DISTANCE_PRESETS, DURATION_PRESETS, ELEVATION_PRESETS, IO_OPTIONS, TSS_PRESETS, datePresets, formatKm, formatMeters, toggleType, typeFilterOptions,
 } from '~/utils/trainingFilters'
 
 const open = defineModel<boolean>('open', { required: true })
 
 const search = useTrainingSearchStore()
-const { tss, duration, distance, dates } = storeToRefs(search)
+const { tss, duration, distance, elevation, dates } = storeToRefs(search)
 
 const DATE_PRESETS = computed(datePresets)
 const count = computed(() => search.results?.matches.length ?? 0)
@@ -64,6 +64,11 @@ const ioLabels: Record<SearchIo, string> = { all: 'Both', indoor: 'Indoor', outd
           <section>
             <h3 class="mb-2 flex justify-between text-[11px] font-semibold uppercase tracking-[.08em] text-stone-500">Distance <span class="text-orange-700 normal-case tracking-normal">{{ rangeText(distance, formatKm) }}</span></h3>
             <RangeSliders v-model="distance" :max="DISTANCE_MAX" :step="5" :format="formatKm" :presets="DISTANCE_PRESETS" />
+          </section>
+
+          <section>
+            <h3 class="mb-2 flex justify-between text-[11px] font-semibold uppercase tracking-[.08em] text-stone-500">Elevation <span class="text-orange-700 normal-case tracking-normal">{{ rangeText(elevation, formatMeters) }}</span></h3>
+            <RangeSliders v-model="elevation" :max="ELEVATION_MAX" :step="100" :format="formatMeters" :presets="ELEVATION_PRESETS" />
           </section>
 
           <section>

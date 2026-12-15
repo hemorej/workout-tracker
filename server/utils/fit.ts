@@ -12,6 +12,7 @@
  */
 
 import FitParser from 'fit-file-parser'
+import { computeElevationGain } from '../../shared/utils/elevation'
 import { POWER_BEST_DURATIONS, type PowerBestDuration, type WorkoutLap } from '../db/schema'
 
 // duration label -> seconds, matches POWER_BEST_DURATIONS in server/db/schema.ts
@@ -37,6 +38,9 @@ interface FitRecord {
   power?: number
   /** Cumulative distance in meters (lengthUnit: 'm' below) */
   distance?: number
+  /** Metres (lengthUnit: 'm'); `enhanced_altitude` is the higher-resolution field newer devices write. */
+  altitude?: number
+  enhanced_altitude?: number
   heart_rate?: number
   cadence?: number
 }
@@ -59,6 +63,8 @@ interface FitSession {
   normalized_power?: number
   training_stress_score?: number
   intensity_factor?: number
+  /** Metres — the device's own total ascent, when it recorded altitude. */
+  total_ascent?: number
 }
 
 /** Raw shape of a FIT `lap` message, per the Garmin profile (mesg_num 19). */
@@ -131,6 +137,8 @@ export interface ParsedFitMetrics {
   bests: Partial<Record<PowerBestDuration, number>>
   /** Total distance recorded, if the device provided it (0 for trainer rides with no distance data). */
   distanceMeters: number
+  /** Total ascent in metres; null if the file carries no altitude data at all. */
+  elevationGainM: number | null
   /** Null if the file has no heart-rate readings (not every ride uses a HR strap). */
   avgHr: number | null
   maxHr: number | null
@@ -273,6 +281,16 @@ export async function parseFitFile(content: Buffer, ftp: number): Promise<Parsed
     if (r.distance !== undefined) distanceMeters = r.distance
   }
 
+  // Ascent: the device's own session total when it's positive (same "prefer the
+  // recording device" rule as NP/TSS), else computed from the altitude records.
+  // A device 0 with real altitude data (some trainer files) falls through to the
+  // computed value; null only when neither source exists.
+  const computedAscent = computeElevationGain(records.map((r) => r.enhanced_altitude ?? r.altitude))
+  const deviceAscent = typeof session?.total_ascent === 'number' && Number.isFinite(session.total_ascent) ? session.total_ascent : null
+  const elevationGainM = deviceAscent && deviceAscent > 0
+    ? Math.round(deviceAscent)
+    : (computedAscent ?? (deviceAscent !== null ? 0 : null))
+
   const heartRates = records.map((r) => r.heart_rate).filter((v): v is number => v !== undefined)
   const cadences = records.map((r) => r.cadence).filter((v): v is number => v !== undefined)
 
@@ -302,6 +320,7 @@ export async function parseFitFile(content: Buffer, ftp: number): Promise<Parsed
     tss: Math.round(tss),
     bests: computeBests(watts),
     distanceMeters: Math.round(distanceMeters),
+    elevationGainM,
     avgHr: heartRates.length > 0 ? Math.round(mean(heartRates)) : null,
     maxHr: heartRates.length > 0 ? Math.round(Math.max(...heartRates)) : null,
     avgCadence: cadences.length > 0 ? Math.round(mean(cadences)) : null,

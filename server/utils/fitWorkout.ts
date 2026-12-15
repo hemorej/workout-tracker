@@ -22,6 +22,8 @@ export interface FitWorkoutFields {
   tss: number
   durationSeconds: number
   distanceMeters: number
+  /** Total ascent in metres; null when the FIT file had no altitude data. */
+  elevationGainM: number | null
   /** PR candidates. Raw (all durations) from metricsToWorkoutFields; narrowed to genuine PRs by withNewBestEffortsOnly. */
   powerBests: { duration: string; watts: number }[]
   /** The ride's full power curve (all parsed durations) — stored in `power_curve` on save. */
@@ -42,6 +44,7 @@ export function metricsToWorkoutFields(metrics: ParsedFitMetrics, ftpWatts: numb
     tss: metrics.tss,
     durationSeconds: metrics.durationSeconds,
     distanceMeters: metrics.distanceMeters,
+    elevationGainM: metrics.elevationGainM,
     powerBests: curve,
     powerCurve: curve,
     fitData: {

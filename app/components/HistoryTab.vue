@@ -187,6 +187,7 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
             {{ period.workoutCount }} workout{{ period.workoutCount !== 1 ? 's' : '' }}
             · {{ formatHours(period.hoursTotal) }}
             · {{ period.kmTotal }} km
+            · {{ period.elevationTotal.toLocaleString('en-US') }} m
           </p>
 
           <!-- Stats — desktop only, restores the fixed-width columns -->
@@ -199,6 +200,9 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
             </span>
             <span class="w-20 text-right text-sm tabular-nums text-stone-500">
               {{ period.kmTotal }} km
+            </span>
+            <span class="w-20 text-right text-sm tabular-nums text-stone-500">
+              {{ period.elevationTotal.toLocaleString('en-US') }} m
             </span>
           </div>
 

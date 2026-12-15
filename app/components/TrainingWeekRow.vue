@@ -82,7 +82,7 @@ const matchCount = computed(() => props.matches ? props.week.days.filter(d => pr
       </span>
       <span v-if="matches" class="text-xs font-semibold text-amber-700">{{ matchCount }} match{{ matchCount === 1 ? '' : 'es' }}</span>
       <span class="text-xs text-stone-600">
-        <template v-if="isCurrent || isPast">{{ formatMinutes(totals.doneMinutes) }} · {{ Math.round(totals.km) }} km</template>
+        <template v-if="isCurrent || isPast">{{ formatMinutes(totals.doneMinutes) }} · {{ Math.round(totals.km) }} km<template v-if="totals.elevation > 0"> · {{ Math.round(totals.elevation).toLocaleString('en-US') }} m</template></template>
         <template v-else>{{ formatMinutes(totals.plannedMinutes) }} planned</template>
       </span>
     </div>

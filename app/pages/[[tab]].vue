@@ -44,6 +44,7 @@ interface ParsedFitPrefill {
   powerCurve: { duration: string, watts: number }[]
   durationSeconds: number
   distanceMeters: number
+  elevationGainM?: number | null
   fitData: WorkoutFitData
   laps: WorkoutLap[] | null
 }
@@ -381,6 +382,7 @@ function prefillFromParsedFit(activity: UploadTarget, parsed: ParsedFitPrefill):
     name: activity.name, // title always comes from Strava, e.g. "Morning Ride", "Zwift - 3x4"
     durationMinutes: Math.round(parsed.durationSeconds / 60),
     distanceKm: parsed.distanceMeters > 0 ? Math.round((parsed.distanceMeters / 1000) * 10) / 10 : null,
+    elevationGainM: parsed.elevationGainM ?? null,
     tss: parsed.tss,
     rideType: activity.rideType,
     powerBests: parsed.powerBests,
@@ -563,6 +565,7 @@ function onEditWorkout(day: TrainingDay) {
     name: w.name,
     durationMinutes: w.durationMinutes,
     distanceKm: w.distanceKm,
+    elevationGainM: w.elevationGainM,
     tss: w.tss,
     rpe: w.rpe,
     rideType: w.rideType,

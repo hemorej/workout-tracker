@@ -35,6 +35,7 @@ export const rideColumns = {
   name: workouts.name,
   durationMinutes: workouts.durationMinutes,
   distanceKm: workouts.distanceKm,
+  elevationGainM: workouts.elevationGainM,
   tss: workouts.tss,
   rpe: workouts.rpe,
   notes: workouts.notes,

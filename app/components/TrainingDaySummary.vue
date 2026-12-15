@@ -39,8 +39,8 @@ const tssText = computed(() => {
 
 const details = computed(() => {
   if (!ride.value) return props.day.plan?.durationMinutes ? `${props.day.plan.durationMinutes}m` : ''
-  const { durationMinutes, distanceKm, rpe } = ride.value
-  return [formatMinutes(durationMinutes), distanceKm != null && `${distanceKm.toFixed(1)} km`, rpe != null && `RPE ${rpe}`].filter(Boolean).join(' · ')
+  const { durationMinutes, distanceKm, elevationGainM, rpe } = ride.value
+  return [formatMinutes(durationMinutes), distanceKm != null && `${distanceKm.toFixed(1)} km`, elevationGainM != null && `${elevationGainM.toLocaleString('en-US')} m`, rpe != null && `RPE ${rpe}`].filter(Boolean).join(' · ')
 })
 
 const tsbText = computed(() => `${props.tsb > 0 ? '+' : ''}${Math.round(props.tsb)}`)

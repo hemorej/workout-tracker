@@ -10,7 +10,7 @@
  *
  * Body (JSON): same shape as POST /api/workouts — and the update is a full
  * replace of the editable columns, not a partial patch: `date`, `name`,
- * `durationMinutes`, `distanceKm`, `tss`, `rpe`, `notes`, `ftpWatts` and `rideType`
+ * `durationMinutes`, `distanceKm`, `elevationGainM`, `tss`, `rpe`, `notes`, `ftpWatts` and `rideType`
  * are overwritten, with omitted optional fields stored as null. `fitData` and
  * `laps` are the exception: omitted ⇒ the stored values are kept (the list API
  * doesn't return them, so a manual edit can't echo them back); send `null` to clear. `stravaActivityId` is
@@ -68,6 +68,15 @@ export default defineEventHandler(async (event) => {
     if (!Number.isFinite(distanceKm) || distanceKm < 0) {
       throw createError({ statusCode: 400, statusMessage: 'Distance must be a non-negative number.' })
     }
+  }
+
+  let elevationGainM: number | null = null
+  if (body.elevationGainM !== undefined && body.elevationGainM !== null && body.elevationGainM !== '') {
+    elevationGainM = Number(body.elevationGainM)
+    if (!Number.isFinite(elevationGainM) || elevationGainM < 0) {
+      throw createError({ statusCode: 400, statusMessage: 'Elevation gain must be a non-negative number.' })
+    }
+    elevationGainM = Math.round(elevationGainM)
   }
 
   let rpe: number | null = null
@@ -211,6 +220,7 @@ export default defineEventHandler(async (event) => {
       name: body.name.trim(),
       durationMinutes,
       distanceKm,
+      elevationGainM,
       tss,
       rpe,
       notes,

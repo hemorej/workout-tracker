@@ -13,12 +13,13 @@ import type { TrainingSearchResponse } from '#shared/types/training'
 export type SearchScope = 'all' | 'ridden' | 'planned'
 export type SearchIo = 'all' | 'indoor' | 'outdoor'
 export type SearchView = 'grid' | 'list'
-export type FilterKey = 'io' | 'tss' | 'dur' | 'dist' | 'date' | 'types'
+export type FilterKey = 'io' | 'tss' | 'dur' | 'dist' | 'elev' | 'date' | 'types'
 
 /** Slider ends: at the maximum the bound is open ("150+", "3h+"). */
 export const TSS_MAX = 150
 export const DURATION_MAX = 180
 export const DISTANCE_MAX = 100
+export const ELEVATION_MAX = 2000
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -52,6 +53,8 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
   const durMax = ref<number | null>(null)
   const distMin = ref<number | null>(null)
   const distMax = ref<number | null>(null)
+  const elevMin = ref<number | null>(null)
+  const elevMax = ref<number | null>(null)
   const dateFrom = ref('')
   const dateTo = ref('')
   const types = ref<string[]>([])
@@ -60,6 +63,7 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
   const tss = rangeModel(tssMin, tssMax)
   const duration = rangeModel(durMin, durMax)
   const distance = rangeModel(distMin, distMax)
+  const elevation = rangeModel(elevMin, elevMax)
   const dates = computed({
     get: () => ({ from: dateFrom.value, to: dateTo.value }),
     set: (r) => { dateFrom.value = r.from; dateTo.value = r.to },
@@ -70,7 +74,7 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
   const error = ref<string | null>(null)
 
   const hasFilters = computed(() =>
-    io.value !== 'all' || tssMin.value != null || tssMax.value != null || durMin.value != null || durMax.value != null || distMin.value != null || distMax.value != null
+    io.value !== 'all' || tssMin.value != null || tssMax.value != null || durMin.value != null || durMax.value != null || distMin.value != null || distMax.value != null || elevMin.value != null || elevMax.value != null
     || !!dateFrom.value || !!dateTo.value || types.value.length > 0,
   )
   /** Anything narrowing the day list: query, scope or a filter. */
@@ -88,6 +92,8 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
     if (dur) out.dur = dur
     const dist = encodeRange(distMin.value, distMax.value)
     if (dist) out.dist = dist
+    const elev = encodeRange(elevMin.value, elevMax.value)
+    if (elev) out.elev = elev
     if (dateFrom.value || dateTo.value) out.date = `${dateFrom.value}..${dateTo.value}`
     if (types.value.length) out.types = types.value.join(',')
     return out
@@ -105,6 +111,7 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
     ;[tssMin.value, tssMax.value] = decodeRange(query.tss)
     ;[durMin.value, durMax.value] = decodeRange(query.dur)
     ;[distMin.value, distMax.value] = decodeRange(query.dist)
+    ;[elevMin.value, elevMax.value] = decodeRange(query.elev)
     ;[dateFrom.value = '', dateTo.value = ''] = str('date').split('..')
     types.value = str('types') ? str('types').split(',') : []
   }
@@ -115,6 +122,7 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
     if (tssMin.value != null || tssMax.value != null) out.push({ key: 'tss', label: rangeLabel('TSS', tssMin.value, tssMax.value, String) })
     if (durMin.value != null || durMax.value != null) out.push({ key: 'dur', label: rangeLabel('Duration', durMin.value, durMax.value, formatMinutes) })
     if (distMin.value != null || distMax.value != null) out.push({ key: 'dist', label: rangeLabel('Distance', distMin.value, distMax.value, n => `${n} km`) })
+    if (elevMin.value != null || elevMax.value != null) out.push({ key: 'elev', label: rangeLabel('Elevation', elevMin.value, elevMax.value, n => `${n} m`) })
     if (dateFrom.value || dateTo.value) {
       const label = dateFrom.value && dateTo.value
         ? `${shortDate(dateFrom.value)} – ${shortDate(dateTo.value)}`
@@ -130,6 +138,7 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
     else if (key === 'tss') tssMin.value = tssMax.value = null
     else if (key === 'dur') durMin.value = durMax.value = null
     else if (key === 'dist') distMin.value = distMax.value = null
+    else if (key === 'elev') elevMin.value = elevMax.value = null
     else if (key === 'date') dateFrom.value = dateTo.value = ''
     else types.value = []
   }
@@ -138,7 +147,7 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
     q.value = ''
     scope.value = 'all'
     io.value = 'all'
-    for (const k of ['tss', 'dur', 'dist', 'date', 'types'] as const) clearFilter(k)
+    for (const k of ['tss', 'dur', 'dist', 'elev', 'date', 'types'] as const) clearFilter(k)
   }
 
   // ── Results ────────────────────────────────────────────────────────────────
@@ -175,8 +184,8 @@ export const useTrainingSearchStore = defineStore('trainingSearch', () => {
   watch(apiQuery, runSoon)
 
   return {
-    q, scope, view, io, tssMin, tssMax, durMin, durMax, distMin, distMax, dateFrom, dateTo, types,
-    tss, duration, distance, dates,
+    q, scope, view, io, tssMin, tssMax, durMin, durMax, distMin, distMax, elevMin, elevMax, dateFrom, dateTo, types,
+    tss, duration, distance, elevation, dates,
     results, isSearching, error, isActive, hasFilters, urlQuery, activeFilters,
     hydrate, clearFilter, clearAll, runSoon,
   }

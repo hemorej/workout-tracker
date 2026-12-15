@@ -23,7 +23,10 @@ export const TSS_PRESETS = [{ label: 'Easy < 40', min: null, max: 40 }, { label:
 export const DURATION_PRESETS = [{ label: 'Under 45m', min: null, max: 45 }, { label: '45m – 1h30', min: 45, max: 90 }, { label: '1h30+', min: 90, max: null }]
 export const DISTANCE_PRESETS = [{ label: 'Under 30 km', min: null, max: 30 }, { label: '30 – 60 km', min: 30, max: 60 }, { label: '60 km+', min: 60, max: null }]
 
+export const ELEVATION_PRESETS = [{ label: 'Flat < 300 m', min: null, max: 300 }, { label: '300 – 800 m', min: 300, max: 800 }, { label: 'Hilly 800 m+', min: 800, max: null }]
+
 export const formatKm = (n: number) => `${n} km`
+export const formatMeters = (n: number) => `${n} m`
 
 /** Relative date ranges, resolved to concrete dates when applied (so the URL stays shareable). */
 export function datePresets() {

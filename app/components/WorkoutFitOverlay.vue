@@ -46,7 +46,9 @@ const durationDisplay = computed(() => {
 
 const distanceDisplay = computed(() => {
   const km = props.workout?.distanceKm
-  return km != null ? `${km.toFixed(1)} km` : null
+  const m = props.workout?.elevationGainM
+  const parts = [km != null && `${km.toFixed(1)} km`, m != null && `${m.toLocaleString('en-US')} m ↑`].filter(Boolean)
+  return parts.length ? parts.join(' · ') : null
 })
 
 /** Only worth a "Laps" page when there are at least 2 splits — a single lap covering the whole ride isn't worth its own view. */

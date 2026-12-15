@@ -55,10 +55,11 @@ const eyebrow = computed(() => {
 })
 
 const totalsLine = computed(() => {
-  const { doneTss, plannedTss, doneMinutes, plannedMinutes } = totals.value
-  if (isCurrent.value) return `${doneTss} / ${plannedTss} TSS · ${formatMinutes(doneMinutes)} / ${formatMinutes(plannedMinutes)}`
+  const { doneTss, plannedTss, doneMinutes, plannedMinutes, elevation } = totals.value
+  const climbed = elevation > 0 ? ` · ${Math.round(elevation).toLocaleString('en-US')} m` : ''
+  if (isCurrent.value) return `${doneTss} / ${plannedTss} TSS · ${formatMinutes(doneMinutes)} / ${formatMinutes(plannedMinutes)}${climbed}`
   if (!isPast.value) return `${plannedTss} TSS · ${formatMinutes(plannedMinutes)} planned`
-  return `${doneTss} TSS · ${formatMinutes(doneMinutes)}`
+  return `${doneTss} TSS · ${formatMinutes(doneMinutes)}${climbed}`
 })
 
 // ── Week changes ─────────────────────────────────────────────────────────────

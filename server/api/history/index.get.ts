@@ -12,7 +12,7 @@
  * Response shape:
  * {
  *   periods:          PeriodEntry[]   — newest first; { key, label, tssTotal, hoursTotal,
- *                                       kmTotal, workoutCount, hasFtp, ftpWatts, hasPowerBests }
+ *                                       kmTotal, elevationTotal, workoutCount, hasFtp, ftpWatts, hasPowerBests }
  *   powerBestsPanel:  {
  *     last8Weeks: Record<duration, watts>,     // single best value
  *     allTime:    Record<duration, watts[]>,   // top 3, descending
@@ -85,6 +85,7 @@ export default defineEventHandler(async (event) => {
         tss: workouts.tss,
         durationMinutes: workouts.durationMinutes,
         distanceKm: workouts.distanceKm,
+        elevationGainM: workouts.elevationGainM,
         ftpWatts: workouts.ftpWatts,
         hasPowerBests: sql<boolean>`exists (select 1 from power_bests pb where pb.workout_id = workouts.id)`,
       })
@@ -104,6 +105,7 @@ export default defineEventHandler(async (event) => {
     tssTotal: number
     minutesTotal: number
     kmTotal: number
+    elevationTotal: number
     workoutCount: number
     hasFtp: boolean
     hasPowerBests: boolean
@@ -117,6 +119,7 @@ export default defineEventHandler(async (event) => {
         tssTotal: 0,
         minutesTotal: 0,
         kmTotal: 0,
+        elevationTotal: 0,
         workoutCount: 0,
         hasFtp: false,
         hasPowerBests: false,
@@ -127,6 +130,7 @@ export default defineEventHandler(async (event) => {
     p.tssTotal += w.tss
     p.minutesTotal += w.durationMinutes
     p.kmTotal += w.distanceKm ?? 0
+    p.elevationTotal += w.elevationGainM ?? 0
     p.workoutCount += 1
     if (w.ftpWatts != null) {
       p.hasFtp = true
@@ -148,6 +152,7 @@ export default defineEventHandler(async (event) => {
         tssTotal: p.tssTotal,
         hoursTotal: p.minutesTotal / 60,
         kmTotal: Math.round(p.kmTotal),
+        elevationTotal: p.elevationTotal,
         workoutCount: p.workoutCount,
         hasFtp: p.hasFtp,
         hasPowerBests: p.hasPowerBests,
