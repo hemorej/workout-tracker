@@ -85,16 +85,16 @@ const matchCount = computed(() => props.matches ? props.week.days.filter(d => pr
         <span class="tabular flex flex-col items-end gap-[3px] text-[13px] font-medium text-stone-700">
           <span class="flex items-center gap-[7px]">
             <span class="flex w-4 justify-center text-stone-400" aria-hidden="true"><UIcon name="i-heroicons-clock" class="size-3.5" /></span>
-            <span class="min-w-[58px] text-right"><span class="sr-only">Duration </span>{{ formatMinutes(showRidden ? totals.doneMinutes : totals.plannedMinutes) }}</span>
+            <span class="min-w-[48px] text-right"><span class="sr-only">Duration </span>{{ formatMinutes(showRidden ? totals.doneMinutes : totals.plannedMinutes) }}</span>
           </span>
           <template v-if="showRidden">
             <span class="flex items-center gap-[7px]">
               <span class="flex w-4 justify-center text-stone-400" aria-hidden="true"><BikeLogo :size="17" :stroke-width="30" simple /></span>
-              <span class="min-w-[58px] text-right"><span class="sr-only">Distance </span>{{ Math.round(totals.km) }} km</span>
+              <span class="min-w-[48px] text-right"><span class="sr-only">Distance </span>{{ Math.round(totals.km) }} km</span>
             </span>
             <span v-if="totals.elevation > 0" class="flex items-center gap-[7px]">
               <span class="flex w-4 justify-center text-stone-400" aria-hidden="true"><MountainIcon class="size-3.5" /></span>
-              <span class="min-w-[58px] text-right"><span class="sr-only">Elevation </span>{{ Math.round(totals.elevation).toLocaleString('en-US') }} m</span>
+              <span class="min-w-[48px] text-right"><span class="sr-only">Elevation </span>{{ Math.round(totals.elevation).toLocaleString('en-US') }} m</span>
             </span>
           </template>
         </span>
