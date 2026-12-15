@@ -85,7 +85,7 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
     :aria-expanded="open"
     class="cell relative flex w-full flex-col overflow-hidden border text-left outline-none transition-[box-shadow,border-color,opacity]"
     :class="[
-      currentWeek ? 'h-[128px]' : 'h-[92px]',
+      'h-[128px]',
       today
         ? 'z-[1] gap-1 rounded-[11px] border-transparent bg-stone-900 px-2.5 py-2 shadow-[0_10px_24px_rgba(28,25,23,.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
         : 'gap-1 rounded-[9px] py-[7px] pl-2.5 pr-2 focus-visible:border-orange-300 focus-visible:shadow-[0_0_0_3px_#ffedd5]',
