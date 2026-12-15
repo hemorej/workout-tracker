@@ -268,7 +268,6 @@ const isOutdoorRide = computed(() => ride.value?.rideType === 'outdoor')
       </button>
       <div :class="linksLayout">
         <button type="button" :class="linkClass" @click="actAfterSave({ type: 'mark-completed', date: day.date })">Mark as completed</button>
-        <button type="button" :class="linkClass" @click="act({ type: 'add-workout', date: day.date })">Add workout</button>
         <button type="button" :class="linkClass" @click="actAfterSave({ type: 'edit-note', date: day.date })">{{ plan?.notes ? 'Edit note' : 'Add note' }}</button>
         <UDropdownMenu v-if="touch" :items="moveItems" :ui="{ content: 'max-h-64 w-64' }">
           <button type="button" :class="linkClass">Move to…</button>

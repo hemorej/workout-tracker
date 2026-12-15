@@ -46,9 +46,7 @@ const durationDisplay = computed(() => {
 
 const distanceDisplay = computed(() => {
   const km = props.workout?.distanceKm
-  const m = props.workout?.elevationGainM
-  const parts = [km != null && `${km.toFixed(1)} km`, m != null && `${m.toLocaleString('en-US')} m ↑`].filter(Boolean)
-  return parts.length ? parts.join(' · ') : null
+  return km != null ? `${km.toFixed(1)} km` : null
 })
 
 /** Only worth a "Laps" page when there are at least 2 splits — a single lap covering the whole ride isn't worth its own view. */
@@ -373,7 +371,7 @@ function lapIsWork(w: number | null): boolean {
           <!-- Headline TSS / NP / IF strip -->
           <div
             class="grid border border-stone-200 rounded-xl overflow-hidden"
-            :style="{ gridTemplateColumns: `repeat(${workout.fitData ? 3 : 1}, 1fr)` }"
+            :style="{ gridTemplateColumns: `repeat(${(workout.fitData ? 3 : 1) + (workout.elevationGainM != null ? 1 : 0)}, 1fr)` }"
           >
             <div class="px-3.5 py-3 border-r border-stone-200">
               <p class="tabular font-semibold text-stone-900 leading-none text-[22px] @[420px]:text-[26px]">{{ workout.tss }}</p>
@@ -386,11 +384,17 @@ function lapIsWork(w: number | null): boolean {
                 </p>
                 <p class="font-semibold text-stone-400 uppercase tracking-[.09em] mt-[5px] text-[9.5px] @[420px]:text-[10px]">NP</p>
               </div>
-              <div class="px-3.5 py-3">
+              <div class="px-3.5 py-3" :class="workout.elevationGainM != null && 'border-r border-stone-200'">
                 <p class="tabular font-semibold text-stone-900 leading-none text-[22px] @[420px]:text-[26px]">{{ workout.fitData.intensityFactor.toFixed(2) }}</p>
                 <p class="font-semibold text-stone-400 uppercase tracking-[.09em] mt-[5px] text-[9.5px] @[420px]:text-[10px]">IF</p>
               </div>
             </template>
+            <div v-if="workout.elevationGainM != null" class="px-3.5 py-3">
+              <p class="tabular font-semibold text-stone-900 leading-none text-[22px] @[420px]:text-[26px]">
+                {{ workout.elevationGainM.toLocaleString('en-US') }}<span class="font-medium text-stone-400 text-xs @[420px]:text-sm">m</span>
+              </p>
+              <p class="font-semibold text-stone-400 uppercase tracking-[.09em] mt-[5px] text-[9.5px] @[420px]:text-[10px]">Elev</p>
+            </div>
           </div>
 
           <!-- Avg / max table -->

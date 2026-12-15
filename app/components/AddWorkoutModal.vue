@@ -336,13 +336,13 @@ async function handleSubmit() {
       <p v-if="uploadError" class="text-xs text-rose-400 mt-2">{{ uploadError }}</p>
     </div>
 
-    <!-- Duration + Distance + Elevation — short fields, one row; TSS + RPE below.
-         Column widths are weighted (not an even 1fr each) so every label
-         fits on a single line without wrapping. -->
-    <div class="grid grid-cols-2 sm:grid-cols-[1.3fr_1.3fr_1fr] gap-3">
-      <UFormField name="durationMinutes">
+    <!-- Duration + Distance + Elevation + TSS + RPE — every value is at most
+         3–4 digits, so each field gets a fixed narrow width (labels are kept
+         short to fit) and the row wraps only on very narrow screens. -->
+    <div class="flex flex-wrap gap-x-2.5 gap-y-3">
+      <UFormField name="durationMinutes" class="w-20">
         <template #label>
-          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Duration (min)</span>
+          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Time (min)</span>
         </template>
         <UInput
           v-model.number="form.durationMinutes"
@@ -351,9 +351,9 @@ async function handleSubmit() {
         />
       </UFormField>
 
-      <UFormField name="distanceKm">
+      <UFormField name="distanceKm" class="w-20">
         <template #label>
-          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Distance (km)</span>
+          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Dist. (km)</span>
         </template>
         <UInput
           v-model.number="form.distanceKm"
@@ -362,9 +362,9 @@ async function handleSubmit() {
         />
       </UFormField>
 
-      <UFormField name="elevationGainM">
+      <UFormField name="elevationGainM" class="w-20">
         <template #label>
-          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Elevation (m)</span>
+          <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">Elev. (m)</span>
         </template>
         <UInput
           v-model.number="form.elevationGainM"
@@ -373,10 +373,7 @@ async function handleSubmit() {
         />
       </UFormField>
 
-    </div>
-
-    <div class="grid grid-cols-2 sm:grid-cols-[1.3fr_1.3fr_1fr] gap-3">
-      <UFormField name="tss">
+      <UFormField name="tss" class="w-16">
         <template #label>
           <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">TSS</span>
         </template>
@@ -388,7 +385,7 @@ async function handleSubmit() {
       </UFormField>
 
       <!-- RPE (optional) — number input avoids dropdown z-index issues in modals -->
-      <UFormField name="rpe">
+      <UFormField name="rpe" class="w-16">
         <template #label>
           <span class="text-[10px] font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">
             RPE <span class="normal-case font-normal text-stone-300">1–10</span>
@@ -402,7 +399,7 @@ async function handleSubmit() {
           max="10"
           step="1"
           placeholder="—"
-          class="w-16"
+          class="w-full"
         />
       </UFormField>
     </div>

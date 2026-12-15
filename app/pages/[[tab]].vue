@@ -778,7 +778,7 @@ onUnmounted(() => stickyBarObserver?.disconnect())
         />
 
         <!-- Panel — overflow-visible so dropdowns inside aren't clipped -->
-        <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6 my-8 overflow-visible">
+        <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 my-8 overflow-visible">
           <!-- Header -->
           <div class="flex items-start justify-between mb-6">
             <div>
