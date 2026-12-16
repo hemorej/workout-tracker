@@ -29,7 +29,7 @@
         "@fontsource-variable/hanken-grotesk": "^5.3.1",
         "@fontsource/instrument-serif": "^5.3.1",
         "@iconify-json/heroicons": "^1.2.3",
-        "@nuxt/ui": "^4.13.1",
+        "@nuxt/ui": "^4.13.3",
         "@pinia/nuxt": "^1.0.3",
         "@types/node": "^26.6.11",
         "@types/pg": "^8.23.1",
