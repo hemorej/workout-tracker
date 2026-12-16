@@ -47,19 +47,19 @@ const otherDays = computed(() => days.value.filter(d => d.date !== selectedDay.v
 
 const suggestion = computed(() => props.suggestLabel(props.monday))
 const eyebrow = computed(() => {
-  if (isCurrent.value) return 'This week'
   const current = props.weeks.find(w => w.days.some(d => d.isToday))?.monday
   if (!current) return null
   if (props.monday === addDaysIso(current, -7)) return 'Last week'
   return props.monday === addDaysIso(current, 7) ? 'Next week' : null
 })
 
-const totalsLine = computed(() => {
+/** The current week splits TSS (what the progress bar tracks) from the other stats. */
+const totalsLines = computed(() => {
   const { doneTss, plannedTss, doneMinutes, plannedMinutes, elevation } = totals.value
   const climbed = elevation > 0 ? ` · ${Math.round(elevation).toLocaleString('en-US')} m` : ''
-  if (isCurrent.value) return `${doneTss} / ${plannedTss} TSS · ${formatMinutes(doneMinutes)} / ${formatMinutes(plannedMinutes)}${climbed}`
-  if (!isPast.value) return `${plannedTss} TSS · ${formatMinutes(plannedMinutes)} planned`
-  return `${doneTss} TSS · ${formatMinutes(doneMinutes)}${climbed}`
+  if (isCurrent.value) return [`${doneTss} / ${plannedTss} TSS`, `${formatMinutes(doneMinutes)} / ${formatMinutes(plannedMinutes)}${climbed}`]
+  if (!isPast.value) return [`${plannedTss} TSS · ${formatMinutes(plannedMinutes)} planned`]
+  return [`${doneTss} TSS · ${formatMinutes(doneMinutes)}${climbed}`]
 })
 
 // ── Week changes ─────────────────────────────────────────────────────────────
@@ -173,12 +173,12 @@ const NAME_CLASS = {
         </button>
         <div class="flex min-w-0 flex-1 flex-col items-center gap-px text-center">
           <span v-if="suggestion" class="rounded-md bg-orange-100 px-[7px] py-0.5 text-[10.5px] font-semibold text-orange-700">{{ suggestion }}</span>
-          <span v-else-if="eyebrow" class="text-[11px] font-extrabold uppercase tracking-[.1em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-600'">{{ eyebrow }}</span>
+          <span v-else-if="eyebrow" class="text-[11px] font-extrabold uppercase tracking-[.1em] text-stone-600">{{ eyebrow }}</span>
           <span class="flex items-baseline justify-center gap-[7px]">
             <span class="text-[15px] font-bold uppercase tracking-[.06em] text-stone-800">{{ formatWeekRange(monday) }}</span>
             <span class="tabular text-[11px] font-medium tracking-[.04em]" :class="isCurrent ? 'text-orange-700' : 'text-stone-500'" aria-hidden="true">W{{ weekNumber }}</span>
           </span>
-          <span class="text-[13px] text-stone-600 tabular">{{ totalsLine }}</span>
+          <span v-for="line in totalsLines" :key="line" class="text-[13px] text-stone-600 tabular">{{ line }}</span>
         </div>
         <button
           type="button"
