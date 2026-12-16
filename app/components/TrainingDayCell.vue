@@ -24,7 +24,7 @@ const props = defineProps<{
   open?: boolean
   dropTarget?: boolean
   dragging?: boolean
-  /** The cell sits in the current week's band: taller on desktop to fit the Today cell's button. */
+  /** The cell sits in the current week's band: taller on desktop to fit the Today cell's Build link. */
   currentWeek?: boolean
 }>()
 const emit = defineEmits<{ action: [DayAction] }>()
@@ -134,16 +134,17 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
       >{{ todayName }}</span>
       <span v-if="state === 'ridden'" class="block absolute bottom-[22px] left-0 top-[22px] w-[3px] rounded-r bg-orange-500" />
       <span v-if="state === 'ridden' && day.ride?.rpe != null" class="block text-[11px] text-stone-400">RPE {{ day.ride.rpe }}</span>
-      <!-- Actions are spans, not nested <button>s; click.stop keeps them from pinning the hover card -->
-      <span v-if="state === 'planned'" class="flex gap-1">
-        <span
-          role="button"
-          tabindex="0"
-          class="inline-flex h-[26px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-[7px] bg-orange-600 text-[12px] font-semibold text-white hover:bg-orange-700"
-          @click.stop="emit('action', { type: 'build-workout', date: day.date })"
-          @keydown.enter.stop.prevent="emit('action', { type: 'build-workout', date: day.date })"
-        ><IntervalsIcon class="size-3" />Build</span>
-      </span>
+      <!-- Text link: a span, not a nested <button>/<a> (the cell root is a <button>); click.stop keeps it from pinning the hover card -->
+      <span
+        v-if="state === 'planned'"
+        role="button"
+        tabindex="0"
+        aria-label="Build workout"
+        class="-my-0.5 inline-flex cursor-pointer items-center gap-0.5 self-start rounded-sm py-0.5 text-[12px] font-semibold text-orange-400 hover:text-orange-300 hover:underline hover:underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400"
+        @click.stop="emit('action', { type: 'build-workout', date: day.date })"
+        @keydown.enter.stop.prevent="emit('action', { type: 'build-workout', date: day.date })"
+        @keydown.space.stop.prevent="emit('action', { type: 'build-workout', date: day.date })"
+      >Build<UIcon name="i-heroicons-chevron-right" class="size-3" /></span>
       <!-- Plan a session: click bubbles so the hover card pins (where planning lives) -->
       <span
         v-else-if="state === 'rest' && !day.plan"
