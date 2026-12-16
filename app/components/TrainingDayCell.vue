@@ -6,7 +6,8 @@
  * (found by `data-date`).
  *
  * A 128px open column (no card: a left divider separates days) with name + TSS stacked over
- * duration, and the TSB chip. Only the Today cell is a real card. Desktop/tablet only — phones show
+ * duration, and the TSB chip. The Today cell is flat too, its dark fill spanning the
+ * full height of the week row. Desktop/tablet only — phones show
  * TrainingWeekPager instead.
  */
 import type { TrainingDay } from '#shared/types/training'
@@ -23,7 +24,7 @@ const props = defineProps<{
   open?: boolean
   dropTarget?: boolean
   dragging?: boolean
-  /** The cell sits in the current week's band: taller on desktop to fit the Today card's buttons. */
+  /** The cell sits in the current week's band: taller on desktop to fit the Today cell's Build link. */
   currentWeek?: boolean
 }>()
 const emit = defineEmits<{ action: [DayAction] }>()
@@ -83,9 +84,9 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
     :aria-expanded="open"
     class="cell relative flex w-full flex-col overflow-hidden border-l text-left outline-none transition-[box-shadow,background-color,opacity]"
     :class="[
-      'h-[128px]',
+      currentWeek ? 'min-h-[128px] self-stretch' : 'h-[128px]',
       today
-        ? 'z-[1] gap-1 rounded-[11px] border-l-transparent bg-stone-900 px-2.5 py-2 shadow-[0_10px_24px_rgba(28,25,23,.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+        ? '-my-3.5 gap-[5px] border-l-transparent bg-stone-900 pb-[22px] pl-3.5 pr-3 pt-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-400'
         : [
           'gap-[5px] pb-2 pl-3.5 pr-3 pt-1.5 focus-visible:rounded-[9px] focus-visible:bg-orange-50/70 focus-visible:shadow-[inset_0_0_0_1.5px_#fdba74]',
           currentWeek ? 'border-orange-200' : 'border-stone-200',
@@ -98,7 +99,7 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
       dragging && 'opacity-40',
     ]"
   >
-    <!-- Ridden accent (the Today card draws its own) -->
+    <!-- Ridden accent (the Today cell draws its own) -->
     <span v-if="state === 'ridden' && !today" class="absolute bottom-2 left-0 top-2 w-[3px] rounded-r bg-orange-600" />
 
     <!-- Top line: date · markers · zone badge -->
@@ -114,7 +115,7 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
       ><ZoneIcon :type="zone" class="size-3 text-[10.5px]" /></span>
     </span>
 
-    <!-- Today card (dark) -->
+    <!-- Today cell (dark) -->
     <template v-if="today">
       <span class="flex items-center gap-1">
         <span class="text-[11px] font-extrabold uppercase tracking-[.1em] text-orange-400">Today</span>
@@ -131,28 +132,19 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
         class="line-clamp-2 shrink-0 text-[14px] leading-[1.25]"
         :class="state === 'rest' ? (day.plan ? 'italic text-stone-300' : 'text-stone-400') : 'font-bold text-white'"
       >{{ todayName }}</span>
-      <span v-if="state !== 'rest'" class="flex items-center gap-1.5 whitespace-nowrap">
-        <span v-if="tssText" class="text-[12px] font-semibold tabular" :class="short ? 'text-amber-300' : 'text-stone-200'">{{ tssText }}</span>
-        <span v-if="minutesText" class="text-[11px] text-stone-400 tabular">{{ minutesText }}</span>
-        <span class="flex-1" />
-        <span
-          v-if="state === 'planned'"
-          class="rounded px-[5px] py-px text-[10.5px] font-bold tabular"
-          :class="tsb > 0 ? 'bg-[rgba(74,222,128,.16)] text-green-300' : tsb < 0 ? 'bg-[rgba(248,113,113,.18)] text-red-300' : 'bg-white/10 text-stone-300'"
-        >{{ tsbText }}</span>
-      </span>
-      <span v-if="state === 'ridden'" class="block absolute bottom-2 left-0 top-2 w-[3px] rounded-r bg-orange-500" />
-      <span v-if="state === 'ridden' && day.ride?.rpe != null" class="block mt-auto text-[11px] text-stone-400">RPE {{ day.ride.rpe }}</span>
-      <!-- Actions are spans, not nested <button>s; click.stop keeps them from pinning the hover card -->
-      <span v-if="state === 'planned'" class="flex mt-auto gap-1">
-        <span
-          role="button"
-          tabindex="0"
-          class="inline-flex h-[26px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-[7px] bg-orange-600 text-[12px] font-semibold text-white hover:bg-orange-700"
-          @click.stop="emit('action', { type: 'build-workout', date: day.date })"
-          @keydown.enter.stop.prevent="emit('action', { type: 'build-workout', date: day.date })"
-        ><IntervalsIcon class="size-3" />Build</span>
-      </span>
+      <span v-if="state === 'ridden'" class="block absolute bottom-[22px] left-0 top-[22px] w-[3px] rounded-r bg-orange-500" />
+      <span v-if="state === 'ridden' && day.ride?.rpe != null" class="block text-[11px] text-stone-400">RPE {{ day.ride.rpe }}</span>
+      <!-- Text link: a span, not a nested <button>/<a> (the cell root is a <button>); click.stop keeps it from pinning the hover card -->
+      <span
+        v-if="state === 'planned'"
+        role="button"
+        tabindex="0"
+        aria-label="Build workout"
+        class="-my-0.5 inline-flex cursor-pointer items-center gap-0.5 self-start rounded-sm py-0.5 text-[12px] font-semibold text-orange-400 hover:text-orange-300 hover:underline hover:underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400"
+        @click.stop="emit('action', { type: 'build-workout', date: day.date })"
+        @keydown.enter.stop.prevent="emit('action', { type: 'build-workout', date: day.date })"
+        @keydown.space.stop.prevent="emit('action', { type: 'build-workout', date: day.date })"
+      >Build<UIcon name="i-heroicons-chevron-right" class="size-3" /></span>
       <!-- Plan a session: click bubbles so the hover card pins (where planning lives) -->
       <span
         v-else-if="state === 'rest' && !day.plan"
@@ -175,23 +167,26 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
     <span v-if="snippet && !today" class="line-clamp-1 text-[11.5px] leading-[1.3] text-stone-600"><HighlightedText :text="snippet" :query="query" /></span>
 
     <!-- Bottom block: TSS stacked over duration, TSB chip pushed right -->
-    <span v-if="state !== 'rest' && !today" class="mt-auto flex items-end gap-1.5 whitespace-nowrap">
+    <span v-if="state !== 'rest'" class="mt-auto flex items-end gap-1.5 whitespace-nowrap">
       <span class="flex flex-col">
         <span
           v-if="tssText"
           class="text-[20px] font-extrabold leading-none tracking-[-0.02em] tabular"
           :class="[
-            state === 'missed' ? 'text-stone-500 line-through' : short ? 'text-amber-700' : state === 'planned' ? 'text-stone-600' : 'text-stone-900',
+            today
+              ? (short ? 'text-amber-300' : 'text-stone-200')
+              : state === 'missed' ? 'text-stone-500 line-through' : short ? 'text-amber-700' : state === 'planned' ? 'text-stone-600' : 'text-stone-900',
           ]"
         >{{ tssText }}</span>
         <span v-if="state === 'missed'" class="text-[10.5px] font-bold uppercase tracking-[.06em] text-rose-600" :class="tssText && 'mt-px'">Missed</span>
-        <span v-else-if="minutesText" class="mt-px text-[11.5px] tabular text-stone-500">{{ minutesText }}</span>
+        <span v-else-if="minutesText" class="mt-px text-[11.5px] tabular" :class="today ? 'text-stone-400' : 'text-stone-500'">{{ minutesText }}</span>
       </span>
       <span class="flex-1" />
       <span
         v-if="state === 'planned'"
-        class="rounded bg-stone-100 px-[5px] py-px text-[10.5px] font-semibold tabular text-stone-600"
-        :style="tsbHeat(tsb)"
+        class="rounded px-[5px] py-px text-[10.5px] font-semibold tabular"
+        :class="!today ? 'bg-stone-100 text-stone-600' : tsb > 0 ? 'bg-[rgba(74,222,128,.16)] text-green-300' : tsb < 0 ? 'bg-[rgba(248,113,113,.18)] text-red-300' : 'bg-white/10 text-stone-300'"
+        :style="today ? undefined : tsbHeat(tsb)"
       >{{ tsbText }}</span>
     </span>
   </button>
