@@ -159,6 +159,8 @@ export default defineNuxtConfig({
          */
         session: {
             maxAge: 60 * 60 * 24 * 30, // 30 days — override with NUXT_SESSION_MAX_AGE
+            // Strict: the app has no cross-site entry flow, and server/middleware/auth.ts also rejects cross-site writes.
+            cookie: { sameSite: 'strict' },
             // password intentionally omitted (module reads NUXT_SESSION_PASSWORD).
             // The cast papers over conflicting type declarations: h3's SessionConfig
             // requires `password`, nuxt-auth-utils' runtime-config typing forbids it.

@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
     : await verifyPassword('$scrypt$n=16384,r=8,p=1$invalidsaltfortimingprotection$invalidhashfortimingprotection', body.password)
 
   if (!user || !passwordMatch) {
-    getLogger('auth').warn('auth.login_failed', { requestId: event.context.requestId, email: body.email })
+    getLogger('auth').warn('auth.login_failed', { requestId: event.context.requestId })
     throw createError({
       statusCode: 401,
       statusMessage: 'Invalid email or password.',
