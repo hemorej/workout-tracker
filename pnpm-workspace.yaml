@@ -14,7 +14,6 @@ minimumReleaseAge: 4320
 # Remove once the release is older than minimumReleaseAge.
 minimumReleaseAgeExclude:
   - '@nuxt/ui@4.13.3' # GHSA-X9FV-95XC-WP58
-  - node-forge@1.4.5 # forge GHSAs fixed in 1.4.5
 
 overrides:
   node-forge: '1.4.5'
