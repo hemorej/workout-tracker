@@ -790,6 +790,6 @@ This codebase is intentionally annotated to be a learning reference. A few patte
 
 **Structured workout builder** (`WorkoutBuilderTab.vue`) — Composes warmup/cooldown ramps, steady-power blocks, on/off intervals, free rides and text cues on a zone-colored timeline, then exports a Zwift `.zwo` file (parsed/serialized by `shared/utils/zwo.ts`, which treats its input as untrusted). State is local to the component; the only things crossing in are the AI-coach hand-off (`coach` store) and library workouts (`zwiftLibrary` store), whose edits persist only as server-side drafts.
 
-**Secret-authed machine endpoints** — the Wahoo webhook, segments reconcile and Zwift sync routes sit outside session auth by design (there's no server middleware in this repo): each checks a constant-time shared-secret match as the very first thing it does.
+**Secret-authed machine endpoints** — the Wahoo webhook, segments reconcile and Zwift sync routes sit outside session auth by design (`server/middleware/auth.ts` denies every /api route not listed in `shared/utils/authRules.ts`): each checks a constant-time shared-secret match as the very first thing it does.
 
 **Right-sized LLM integration** (`server/utils/anthropic.ts`) — a single streamed, structured-output `fetch` call instead of the SDK; the stream only exists so the timeout bounds time-to-first-token, and the zod schema is the real gate on the response.
