@@ -39,7 +39,7 @@ const isCurrent = computed(() => days.value.some(d => d.isToday))
 const isPast = computed(() => !isCurrent.value && !!days.value[6]?.isPast)
 const weekNumber = computed(() => isoWeek(props.monday))
 const totals = computed(() => weekTotals(days.value))
-const progress = computed(() => (totals.value.plannedTss ? Math.min(1, totals.value.doneTss / totals.value.plannedTss) : 0))
+const progress = computed(() => (totals.value.plannedTss ? totals.value.doneTss / totals.value.plannedTss : 0))
 
 const selectedDay = computed(() => days.value.find(d => d.date === props.selected))
 
@@ -190,8 +190,8 @@ const NAME_CLASS = {
         </button>
       </div>
 
-      <span v-if="isCurrent" class="block h-[5px] overflow-hidden rounded-[3px] bg-orange-200" role="progressbar" aria-label="Week progress" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100">
-        <span class="block h-full bg-orange-600" :style="{ width: `${progress * 100}%` }" />
+      <span v-if="isCurrent" class="block h-[5px] overflow-hidden rounded-[3px] bg-orange-200" role="progressbar" aria-label="Week progress" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" :aria-valuemax="Math.max(100, Math.round(progress * 100))">
+        <span class="block h-full" :class="progress > 1 ? 'bg-orange-800' : 'bg-orange-600'" :style="{ width: `${Math.min(1, progress) * 100}%` }" />
       </span>
     </div>
     </div>
