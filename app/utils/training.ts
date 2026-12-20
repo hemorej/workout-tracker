@@ -93,7 +93,7 @@ export function weekTotals(days: TrainingDay[]): WeekTotals {
       t.km += d.ride.distanceKm ?? 0
       t.elevation += d.ride.elevationGainM ?? 0
     }
-    const plan = dayState(d) === 'rest' ? null : d.plan
+    const plan = d.plan && d.plan.type !== 'rest' ? d.plan : null
     t.plannedTss += plan?.tss ?? d.ride?.tss ?? 0
     t.plannedMinutes += plan?.durationMinutes ?? d.ride?.durationMinutes ?? 0
   }
