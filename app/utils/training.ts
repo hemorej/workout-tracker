@@ -81,8 +81,8 @@ export interface WeekTotals {
 }
 
 /**
- * Done = logged rides. Planned TSS and minutes = the logged value once ridden, nothing for a
- * missed day, else the plan.
+ * Done = logged rides. Planned TSS and minutes = the plan, including missed days (the logged
+ * value only when a ridden day had no plan).
  */
 export function weekTotals(days: TrainingDay[]): WeekTotals {
   const t: WeekTotals = { doneTss: 0, plannedTss: 0, doneMinutes: 0, plannedMinutes: 0, km: 0, elevation: 0 }
@@ -93,9 +93,9 @@ export function weekTotals(days: TrainingDay[]): WeekTotals {
       t.km += d.ride.distanceKm ?? 0
       t.elevation += d.ride.elevationGainM ?? 0
     }
-    const plan = dayState(d) === 'planned' ? d.plan : null
-    t.plannedTss += d.ride?.tss ?? plan?.tss ?? 0
-    t.plannedMinutes += d.ride?.durationMinutes ?? plan?.durationMinutes ?? 0
+    const plan = dayState(d) === 'rest' ? null : d.plan
+    t.plannedTss += plan?.tss ?? d.ride?.tss ?? 0
+    t.plannedMinutes += plan?.durationMinutes ?? d.ride?.durationMinutes ?? 0
   }
   return t
 }
