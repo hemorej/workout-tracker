@@ -60,8 +60,8 @@ importers:
         specifier: '>=0.28.1'
         version: 0.28.2
       fit-file-parser:
-        specifier: ^6.2.12
-        version: 6.2.12
+        specifier: ^7.0.0
+        version: 7.0.0
       nuxt:
         specifier: ^4.7.1
         version: 4.7.1(@babel/plugin-syntax-jsx@7.29.17(@babel/core@7.29.17(supports-color@10.2.2)))(@babel/plugin-syntax-typescript@7.29.17(@babel/core@7.29.17(supports-color@10.2.2)))(@oxc-project/types@0.160.0)(@types/node@26.6.12)(@vue/compiler-sfc@3.5.47)(acorn@8.19.2)(bare-buffer@3.7.4)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)))(dotenv@17.4.2)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(esbuild@0.28.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(lightningcss@1.33.0)(mlly@1.8.2)(oxc-parser@0.152.0)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.47(typescript@5.9.3)))(rolldown@1.3.4)(rollup-plugin-visualizer@7.3.0(rolldown@1.3.4)(rollup@4.69.3))(rollup@4.69.3)(srvx@1.0.10)(supports-color@10.2.2)(terser@5.51.4)(tsx@4.23.15)(typescript@5.9.3)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15))(vue-tsc@3.4.2(typescript@5.9.3))
@@ -2540,8 +2540,8 @@ packages:
     resolution: {integrity: sha512-YsGpe3WHLK8ZYi4tWDg2Jy3ebRz2rXowDxnld4bkQB00cc/1Zw9AWnC0i9ztDJitivtQvaI9KaLyKrc+hBW0yg==}
     engines: {node: '>=8'}
 
-  fit-file-parser@6.2.12:
-    resolution: {integrity: sha512-ABR6JfmgN7eecjVHt36k+hdXiWznP0dtHyePJ9F41StNGl7/mCfDz/KTWRS4jnF/dVGAZelQpDJJ5Ly65F3DnQ==}
+  fit-file-parser@7.0.0:
+    resolution: {integrity: sha512-mCVt+3LZI/Xox8hk/L369FeZ1oYqsxNJF3ntfUlk0d9PpjF6EWY4LukOkGOfcJgA2QR9+qOC1uSPDtNgDJ48Fg==}
 
   flattie@1.1.1:
     resolution: {integrity: sha512-9UbaD6XdAL97+k/n+N7JwX46K/M6Zc6KcFYskrYL8wbBV/Uyk0CTAMY0VT+qiK5PM7AIc9aTWYtq65U7T+aCNQ==}
@@ -6775,7 +6775,7 @@ snapshots:
     dependencies:
       to-regex-range: 5.0.1
 
-  fit-file-parser@6.2.12:
+  fit-file-parser@7.0.0:
     dependencies:
       buffer: 6.0.3
 

@@ -36,7 +36,7 @@
         "drizzle-kit": "^0.31.11",
         "drizzle-orm": "0.45.4",
         "esbuild": ">=0.28.1",
-        "fit-file-parser": "^6.2.12",
+        "fit-file-parser": "^7.0.0",
         "nuxt": "^4.7.1",
         "nuxt-auth-utils": "^0.6.5",
         "pg": "8.23.1",
