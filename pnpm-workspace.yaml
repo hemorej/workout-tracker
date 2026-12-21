@@ -12,6 +12,7 @@ minimumReleaseAge: 4320
 # Exceptions for packages where we need to react fast (e.g. security
 # patches you've manually verified): add the package name here.
 # Remove once the release is older than minimumReleaseAge.
+minimumReleaseAgeExclude:
   - 'seroval@1.8.10' # GHSA-973r-whhp-p5hg; provenance-attested (GitHub Actions); remove after 2026-12-24
 
 overrides:
