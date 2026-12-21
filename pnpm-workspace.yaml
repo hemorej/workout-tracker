@@ -12,8 +12,12 @@ minimumReleaseAge: 4320
 # Exceptions for packages where we need to react fast (e.g. security
 # patches you've manually verified): add the package name here.
 # Remove once the release is older than minimumReleaseAge.
+minimumReleaseAgeExclude:
+  - 'seroval@1.8.10' # GHSA-973r-whhp-p5hg; provenance-attested (GitHub Actions); remove after 2026-12-24
 
 overrides:
+  # GHSA-973r-whhp-p5hg: fixed in 1.8.10. Remove once nuxt pulls in >=1.8.10 on its own.
+  seroval: '~1.8.10'
   # GHSA-9wvx-gmp5-6r74 / GHSA-w2h4-3wg9-55gj: nuxt pins srvx@1.0.8 exactly. Remove once nuxt pulls in >=1.0.9.
   srvx: '^1.0.9'
   # GHSA-x3pc-7mcg-p4r2: fixed in 11.0.14. Remove once parents resolve >=11.0.14 on their own.
