@@ -189,10 +189,8 @@ async function writePlannedWorkout(date: string) {
       body: {
         date,
         name: title.value || null,
-        // No `type` here: AI-generated/manually-built workouts mix zones, so this
-        // save shouldn't classify one — and omitting the key (rather than sending
-        // `type: null`) lets the PUT endpoint preserve whatever zone type is
-        // already set for this date (e.g. from the Training tab).
+        // Omitted when "No type", so the day's existing type is kept.
+        type: zoneType.value ? planZoneFor(zoneType.value) : undefined,
         tss: totalTSS.value,
         durationMinutes: Math.round(totalDuration.value / 60),
         // Omitted when empty, so an existing note on that day is kept.

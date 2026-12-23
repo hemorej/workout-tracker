@@ -3,6 +3,7 @@
  * and totals, CTL/TSB heat colours, and display formatting. Auto-imported.
  */
 import type { DayState, PlanEntry, TrainingDay } from '#shared/types/training'
+import type { ZwoZoneName } from '#shared/utils/zwo'
 
 // ── Workout types (zones) ────────────────────────────────────────────────────
 
@@ -14,6 +15,22 @@ export const PLAN_ZONES = [
   { value: 'rest', label: 'Rest' },
   { value: 'outdoor', label: 'Outdoor' },
 ] as const
+
+/** The builder's workout types folded into the planner's coarser zones. */
+const PLAN_ZONE_BY_ZWO: Record<ZwoZoneName, typeof PLAN_ZONES[number]['value']> = {
+  ActiveRecovery: 'zone2',
+  Endurance: 'zone2',
+  Tempo: 'zone4',
+  SweetSpot: 'zone4',
+  Threshold: 'zone4',
+  VO2Max: 'zone5',
+  Anaerobic: 'zone6',
+  Sprint: 'zone6',
+}
+
+export function planZoneFor(zone: ZwoZoneName) {
+  return PLAN_ZONE_BY_ZWO[zone]
+}
 
 const ZONE_CLASSES: Record<string, string> = {
   zone2: 'bg-sky-100 text-sky-700 border-sky-200',

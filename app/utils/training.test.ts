@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { weekTotals } from './training.ts'
+import { planZoneFor, weekTotals } from './training.ts'
 
 const plan = (type: string, tss: number | null, durationMinutes: number | null) => ({ type, tss, durationMinutes }) as any
 const ride = (tss: number, durationMinutes: number) => ({ tss, durationMinutes, distanceKm: null, elevationGainM: null }) as any
@@ -61,4 +61,11 @@ test('weekTotals: rest plan counts nothing', () => {
 test('weekTotals: ride on a rest day ignores the rest plan, even with stale targets', () => {
   assert.deepEqual(totals(day({ plan: plan('rest', 80, 90), ride: ride(50, 60), isPast: true })), { tss: 50, min: 60 })
   assert.deepEqual(totals(day({ plan: plan('rest', 0, 0), ride: ride(60, 60), isPast: true })), { tss: 60, min: 60 })
+})
+
+test('planZoneFor: builder types map onto planner zones', () => {
+  assert.equal(planZoneFor('Endurance'), 'zone2')
+  assert.equal(planZoneFor('Threshold'), 'zone4')
+  assert.equal(planZoneFor('VO2Max'), 'zone5')
+  assert.equal(planZoneFor('Sprint'), 'zone6')
 })
