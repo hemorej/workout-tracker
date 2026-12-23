@@ -150,6 +150,16 @@ if (pendingWorkout) {
   })
 }
 
+// Plans can't go in the past, or on today once its ride is logged.
+function earliestPlanDate(todayRidden: boolean) {
+  const today = todayLocalDate()
+  return todayRidden ? addDaysIso(today, 1) : today
+}
+const minSaveDate = computed(() => earliestPlanDate(!!training.days.find(d => d.date === todayLocalDate())?.ride))
+watch(minSaveDate, (min) => {
+  if (saveDate.value < min) saveDate.value = min
+}, { immediate: true })
+
 /** Set while asking to overwrite: the chosen date and what's already saved on it. */
 const overwrite = ref<{ date: string, plan: PlanEntry } | null>(null)
 
@@ -160,7 +170,14 @@ async function saveToPlannedWorkout() {
   try {
     // Fetched fresh: the store may not cover this date, or be out of date.
     const { days } = await $fetch<TrainingDaysResponse>('/api/training/days', { query: { from: date, to: date } })
-    const plan = days.find(d => d.date === date)?.plan
+    const day = days.find(d => d.date === date)
+    // The picker already blocks these; this catches a ride logged, or midnight passing, since the page loaded.
+    if (date < earliestPlanDate(date === todayLocalDate() && !!day?.ride)) {
+      toast.add({ title: 'Pick a later date: that day is past or already ridden', color: 'error' })
+      isSaving.value = false
+      return
+    }
+    const plan = day?.plan
     if (hasContent(plan)) {
       overwrite.value = { date, plan }
       isSaving.value = false
@@ -1467,6 +1484,7 @@ function download() {
             </label>
             <DateField
               v-model="saveDate"
+              :min="minSaveDate"
               aria-label="Date"
               class="w-full outline-none"
               style="font: 600 14px 'Hanken Grotesk'; color: #1c1917; border: 1.5px solid #e7e5e4; border-radius: 10px; padding: 11px 12px; background: #fff;"
