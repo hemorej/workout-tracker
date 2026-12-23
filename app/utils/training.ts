@@ -73,6 +73,8 @@ export function groupWeeks(days: TrainingDay[]): TrainingWeek[] {
 export interface WeekTotals {
   doneTss: number
   plannedTss: number
+  /** The week's original plan, for the progress bar. */
+  targetTss: number
   doneMinutes: number
   plannedMinutes: number
   km: number
@@ -83,9 +85,11 @@ export interface WeekTotals {
 /**
  * Done = logged rides. Planned TSS and minutes = where the week is heading: the logged value on
  * ridden days, the plan on days still to come. Missed days count for nothing.
+ * Target TSS = the plan as set, including missed days (the logged value only when a ridden day had
+ * no plan), so done / target shows missed sessions and can pass 100 %.
  */
 export function weekTotals(days: TrainingDay[]): WeekTotals {
-  const t: WeekTotals = { doneTss: 0, plannedTss: 0, doneMinutes: 0, plannedMinutes: 0, km: 0, elevation: 0 }
+  const t: WeekTotals = { doneTss: 0, plannedTss: 0, targetTss: 0, doneMinutes: 0, plannedMinutes: 0, km: 0, elevation: 0 }
   for (const d of days) {
     if (d.ride) {
       t.doneTss += d.ride.tss
@@ -96,6 +100,8 @@ export function weekTotals(days: TrainingDay[]): WeekTotals {
     const source = d.ride ?? (dayState(d) === 'planned' ? d.plan : null)
     t.plannedTss += source?.tss ?? 0
     t.plannedMinutes += source?.durationMinutes ?? 0
+    const plan = d.plan?.type === 'rest' ? null : d.plan
+    t.targetTss += plan?.tss ?? d.ride?.tss ?? 0
   }
   return t
 }

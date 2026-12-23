@@ -42,6 +42,18 @@ test('weekTotals: unplanned ride counts the logged values', () => {
   assert.deepEqual(totals(day({ ride: ride(50, 60), isPast: true })), { tss: 50, min: 60 })
 })
 
+test('weekTotals: target stays the plan, so progress shows missed and over-target sessions', () => {
+  const over = weekTotals([day({ plan: plan('zone2', 50, 60), ride: ride(80, 60), isPast: true })])
+  assert.deepEqual([over.doneTss, over.targetTss], [80, 50])
+  const missed = weekTotals([
+    day({ plan: plan('zone2', 60, 60), ride: ride(60, 60), isPast: true }),
+    day({ plan: plan('zone2', 60, 60), isPast: true }),
+  ])
+  assert.deepEqual([missed.doneTss, missed.targetTss, missed.plannedTss], [60, 120, 60])
+  assert.equal(weekTotals([day({ ride: ride(50, 60), isPast: true })]).targetTss, 50)
+  assert.equal(weekTotals([day({ plan: plan('rest', 80, 90), ride: ride(50, 60), isPast: true })]).targetTss, 50)
+})
+
 test('weekTotals: rest plan counts nothing', () => {
   assert.deepEqual(totals(day({ plan: plan('rest', 0, 0) })), { tss: 0, min: 0 })
 })
