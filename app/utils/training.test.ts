@@ -16,17 +16,29 @@ test('weekTotals: upcoming planned day counts its plan', () => {
   assert.deepEqual(totals(day({ plan: plan('zone2', 60, 90) })), { tss: 60, min: 90 })
 })
 
-test('weekTotals: missed day still counts as planned, but not as done', () => {
+test('weekTotals: missed day counts as neither planned nor done', () => {
   const t = weekTotals([day({ plan: plan('zone4', 80, 75), isPast: true })])
-  assert.deepEqual([t.plannedTss, t.plannedMinutes, t.doneTss, t.doneMinutes], [80, 75, 0, 0])
+  assert.deepEqual([t.plannedTss, t.plannedMinutes, t.doneTss, t.doneMinutes], [0, 0, 0, 0])
 })
 
-test('weekTotals: ridden day with a plan uses the plan, done uses the ride', () => {
+test('weekTotals: ridden day with a plan uses the logged values', () => {
   const t = weekTotals([day({ plan: plan('zone2', 50, 60), ride: ride(80, 100), isPast: true })])
-  assert.deepEqual([t.plannedTss, t.plannedMinutes, t.doneTss, t.doneMinutes], [50, 60, 80, 100])
+  assert.deepEqual([t.plannedTss, t.plannedMinutes, t.doneTss, t.doneMinutes], [80, 100, 80, 100])
 })
 
-test('weekTotals: unplanned ride falls back to the logged values', () => {
+test('weekTotals: mid-week total is logged rides plus upcoming plans', () => {
+  const week = (todayTss: number) => totals(
+    day({ ride: ride(48, 68), isPast: true }),
+    day({ plan: plan('zone5', 55, 60), ride: ride(todayTss, 54) }),
+    day({ plan: plan('zone2', 40, 50) }),
+    day({ plan: plan('zone2', 75, 90) }),
+    day({ plan: plan('zone2', 55, 70) }),
+  ).tss
+  assert.equal(week(63), 281)
+  assert.equal(week(50), 268)
+})
+
+test('weekTotals: unplanned ride counts the logged values', () => {
   assert.deepEqual(totals(day({ ride: ride(50, 60), isPast: true })), { tss: 50, min: 60 })
 })
 
