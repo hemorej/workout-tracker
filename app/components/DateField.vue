@@ -13,6 +13,8 @@ const props = defineProps<{
   clearable?: boolean
   /** Earliest selectable day, `YYYY-MM-DD`. */
   min?: string
+  /** Extra classes for the popup, e.g. to lift it above a dialog. */
+  contentClass?: string
 }>()
 const model = defineModel<string>({ required: true })
 
@@ -32,7 +34,7 @@ function clear() {
 </script>
 
 <template>
-  <UPopover v-model:open="open">
+  <UPopover v-model:open="open" :ui="{ content: props.contentClass }">
     <button v-bind="$attrs" type="button" class="flex items-center justify-between gap-2 text-left">
       <span :class="{ 'text-stone-400': !model }">{{ model || 'yyyy-mm-dd' }}</span>
       <UIcon name="i-heroicons-calendar" class="size-4 shrink-0 text-stone-500" />
