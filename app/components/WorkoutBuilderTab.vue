@@ -10,14 +10,14 @@
  * Single source of truth is local component state. Two things cross the
  * component boundary: the AI-coach hand-off (`coach` store) and the Zwift
  * library (`zwiftLibrary` store + panel), which can open a mirrored `.zwo` for
- * editing — saved as a server-side *draft*, never written back to the file.
+ * editing — the result is downloaded, never written back to the file.
  */
 
 import { useCoachStore } from '~/stores/coach'
 import { hasContent } from '~/stores/training'
 import type { PlanEntry, TrainingDaysResponse } from '#shared/types/training'
 import { useTrainingStore } from '~/stores/training'
-import { useZwiftLibraryStore, type LibraryPendingOpen, type LibraryVersion } from '~/stores/zwiftLibrary'
+import { useZwiftLibraryStore, type LibraryPendingOpen } from '~/stores/zwiftLibrary'
 import type { ZwoBlock, ZwoMeta, ZwoZoneName } from '#shared/utils/zwo'
 
 // ── Data model ───────────────────────────────────────────────────────────
@@ -626,19 +626,15 @@ function onEventTimeCommit(ev: TextEvent, raw: string) {
 
 // ── Library file editing ─────────────────────────────────────────────────
 // Opened from the library panel via the zwiftLibrary store. The builder edits
-// a local copy; "Save draft" PUTs it as the workout's draft and Download writes
-// a .zwo named exactly like the original so it can be saved over it. Nothing
-// here ever writes the mirrored file.
+// a local copy and Download writes a .zwo named exactly like the original so it
+// can be saved over it. Nothing here ever writes the mirrored file.
 
-interface Editing { workoutId: number, path: string, baseHash: string }
+interface Editing { path: string }
 
 const library = useZwiftLibraryStore()
 const libraryOpen = ref(false)
 const editing = ref<Editing | null>(null)
 const libraryMeta = ref<ZwoMeta | null>(null)
-const diskVersion = ref<LibraryVersion | null>(null)
-const hasDraft = ref(false)
-const stale = ref(false)
 const baselineSig = ref('')
 
 const editSig = computed(() => JSON.stringify({ t: title.value, z: zoneType.value, b: blocks.value, e: events.value }))
@@ -666,11 +662,7 @@ function loadVersion(v: { meta: ZwoMeta, blocks: ZwoBlock[], events: { at: numbe
 
 function applyOpen(open: LibraryPendingOpen) {
   loadVersion(open)
-  editing.value = { workoutId: open.workoutId, path: open.path, baseHash: open.baseHash }
-  diskVersion.value = open.disk
-  hasDraft.value = open.hasDraft
-  stale.value = open.stale
-  baselineSig.value = editSig.value
+  editing.value = { path: open.path }
 }
 
 function applyPendingOpen() {
@@ -685,27 +677,17 @@ function onLibraryOpen() {
 
 onMounted(applyPendingOpen)
 
-/** Drop the library-file context (banner, stale lock, baseline). A saved server-side draft is left intact. */
+/** Drop the library-file context (banner, baseline). */
 function exitLibraryEditing() {
   editing.value = null
   libraryMeta.value = null
-  diskVersion.value = null
-  hasDraft.value = false
-  stale.value = false
   baselineSig.value = ''
-  confirmingRevert.value = false
-  clearTimeout(confirmTimer)
 }
-
-const isSavingDraft = ref(false)
-const confirmingRevert = ref(false)
-let confirmTimer: ReturnType<typeof setTimeout> | undefined
 
 // Off by default: the builder still shows and edits cadence, the downloaded file just omits it.
 const writeCadence = String(useRuntimeConfig().public.zwoCadence) === 'true'
 
-/** `cadence` defaults to true so server-side drafts keep what the UI shows. */
-function buildXml({ cadence = true } = {}) {
+function buildXml() {
   const base: ZwoMeta = libraryMeta.value
     ? { ...libraryMeta.value, name: title.value }
     : { name: title.value, author: '', description: '', sportType: 'bike', tags: [], extraMeta: {} }
@@ -714,96 +696,15 @@ function buildXml({ cadence = true } = {}) {
   if (zoneType.value) tags.unshift(`zone:${zoneType.value}`)
   const meta: ZwoMeta = { ...base, tags }
   const withEvents = attachTextEvents(blocks.value.map(stripId), events.value.map(({ at, text, attrs }) => ({ at, text, attrs })))
-  return serializeZwo(meta, withEvents, { cadence })
-}
-
-async function saveDraft() {
-  const ed = editing.value
-  if (!ed || stale.value || isSavingDraft.value) return
-  isSavingDraft.value = true
-  try {
-    const res = await $fetch<{ baseHash: string }>('/api/zwift/drafts', {
-      method: 'PUT',
-      body: { workoutId: ed.workoutId, baseHash: ed.baseHash, xml: buildXml() },
-    })
-    ed.baseHash = res.baseHash
-    hasDraft.value = true
-    baselineSig.value = editSig.value
-    toast.add({ title: 'Draft saved', color: 'success' })
-  }
-  catch (e) {
-    const status = (e as { statusCode?: number, status?: number }).statusCode ?? (e as { status?: number }).status
-    toast.add({
-      title: status === 409 ? 'The file on disk changed — reopen it from the library' : 'Could not save draft',
-      color: 'error',
-    })
-  }
-  finally {
-    isSavingDraft.value = false
-  }
-}
-
-async function revertToDisk() {
-  const ed = editing.value
-  if (!ed || !diskVersion.value || stale.value) return
-  if (!confirmingRevert.value && (dirty.value || hasDraft.value)) {
-    confirmingRevert.value = true
-    clearTimeout(confirmTimer)
-    confirmTimer = setTimeout(() => { confirmingRevert.value = false }, 4000)
-    return
-  }
-  confirmingRevert.value = false
-  clearTimeout(confirmTimer)
-  try {
-    if (hasDraft.value) await $fetch(`/api/zwift/drafts/${ed.workoutId}`, { method: 'DELETE' })
-    loadVersion(diskVersion.value)
-    hasDraft.value = false
-    toast.add({ title: 'Reverted to the version on disk', color: 'success' })
-  }
-  catch {
-    toast.add({ title: 'Could not revert', color: 'error' })
-  }
-}
-
-onBeforeUnmount(() => clearTimeout(confirmTimer))
-
-// Stale draft resolution — nothing is overwritten until the user picks one.
-async function keepMyEdit() {
-  const ed = editing.value
-  if (!ed) return
-  try {
-    const res = await $fetch<{ baseHash: string }>(`/api/zwift/drafts/${ed.workoutId}/rebase`, { method: 'POST' })
-    ed.baseHash = res.baseHash
-    stale.value = false
-    toast.add({ title: 'Draft re-based onto the current file on disk', color: 'success' })
-  }
-  catch {
-    toast.add({ title: 'Could not re-base the draft', color: 'error' })
-  }
-}
-
-async function discardMyEdit() {
-  const ed = editing.value
-  if (!ed || !diskVersion.value) return
-  try {
-    await $fetch(`/api/zwift/drafts/${ed.workoutId}`, { method: 'DELETE' })
-    loadVersion(diskVersion.value)
-    hasDraft.value = false
-    stale.value = false
-    toast.add({ title: 'Draft discarded. Showing the file on disk', color: 'success' })
-  }
-  catch {
-    toast.add({ title: 'Could not discard the draft', color: 'error' })
-  }
+  return serializeZwo(meta, withEvents, { cadence: writeCadence })
 }
 
 // ── Download (.zwo export) ───────────────────────────────────────────────
 
 function download() {
-  if (stale.value) return
   // Serialization lives in shared/utils/zwo.ts so the builder, the library
   // sync and the CLI scripts all write/read .zwo identically.
-  const xml = buildXml({ cadence: writeCadence })
+  const xml = buildXml()
   const fileName = editing.value
     ? editingFileName.value
     : `${(title.value || 'workout').replace(/[^a-z0-9]+/gi, '_')}.zwo`
@@ -936,52 +837,9 @@ function download() {
         <span class="flex-none" style="font: 600 11px 'Hanken Grotesk'; letter-spacing: .12em; text-transform: uppercase; color: #c2410c;">Editing library file</span>
         <span class="truncate min-w-0" style="font: 500 13px 'Hanken Grotesk'; color: #78716c;">{{ editing.path }}</span>
         <span v-if="dirty" class="flex-none" style="font: 600 12px 'Hanken Grotesk'; color: #c2410c; background: #ffedd5; border-radius: 6px; padding: 1px 8px;">edited</span>
-        <button
-          class="revert-btn ml-auto inline-flex items-center flex-none whitespace-nowrap"
-          :class="[{ 'revert-confirm': confirmingRevert }, stale ? 'locked' : 'cursor-pointer']"
-          style="gap: 6px; font: 600 13px 'Hanken Grotesk'; border: none; border-radius: 8px; padding: 5px 10px;"
-          :disabled="stale"
-          @click="revertToDisk"
-        >
-          <UIcon name="i-heroicons-arrow-uturn-left" style="width: 15px; height: 15px;" />
-          {{ confirmingRevert ? 'Confirm' : 'Revert to disk' }}
-        </button>
       </div>
 
-      <!-- Stale draft: disk changed under the edit and the two differ -->
-      <div
-        v-if="editing && stale"
-        class="flex items-start gap-3"
-        style="background: #fffbeb; border-bottom: 1px solid #fde68a; padding: 16px 24px;"
-      >
-        <UIcon name="i-heroicons-exclamation-triangle" class="flex-none" style="width: 20px; height: 20px; color: #d97706; margin-top: 1px;" />
-        <div class="min-w-0">
-          <p style="font: 600 15px 'Hanken Grotesk'; color: #92400e;">
-            Disk changed since your edit
-          </p>
-          <p class="mt-1" style="font: 400 13px/1.5 'Hanken Grotesk'; color: #78716c;">
-            The file was modified outside Sprocket after you started this draft, and your draft differs from the new version. Nothing is overwritten until you choose.
-          </p>
-          <div class="flex flex-wrap gap-2 mt-3">
-            <button
-              class="cursor-pointer"
-              style="font: 600 13px 'Hanken Grotesk'; color: #fff; background: #ea580c; border: none; border-radius: 8px; padding: 8px 14px;"
-              @click="keepMyEdit"
-            >
-              Keep my edit (re-base)
-            </button>
-            <button
-              class="cursor-pointer"
-              style="font: 600 13px 'Hanken Grotesk'; color: #57534e; background: #fff; border: 1.5px solid #e7e5e4; border-radius: 8px; padding: 7px 14px;"
-              @click="discardMyEdit"
-            >
-              Discard my edit
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div :style="{ padding: '24px 8px 16px 24px', opacity: editing && stale ? 0.55 : 1 }">
+      <div :style="{ padding: '24px 8px 16px 24px' }">
         <div class="flex">
           <!-- Y-axis -->
           <div
@@ -1536,7 +1394,7 @@ function download() {
       </div>
 
       <!-- Actions -->
-      <div class="flex-none flex flex-col gap-2" style="width: 200px;" :class="{ 'locked': editing && stale }">
+      <div class="flex-none flex flex-col gap-2" style="width: 200px;">
         <button
           title="Download .zwo"
           :disabled="blocks.length === 0"
@@ -1554,15 +1412,6 @@ function download() {
         </button>
 
         <template v-if="editing">
-          <button
-            :disabled="isSavingDraft"
-            class="inline-flex items-center justify-center gap-2 w-full cursor-pointer"
-            style="font: 600 14px 'Hanken Grotesk'; color: #57534e; background: #fff; border: 1.5px solid #e7e5e4; border-radius: 10px; padding: 9px 14px;"
-            @click="saveDraft"
-          >
-            <UIcon name="i-heroicons-bookmark" style="width: 18px; height: 18px;" />
-            {{ isSavingDraft ? 'Saving…' : 'Save draft' }}
-          </button>
           <p class="text-right" style="font: 400 12px/1.45 'Hanken Grotesk'; color: #a8a29e;">
             Downloads as <span style="color: #78716c; font-weight: 500;">{{ editingFileName }}</span>. Save it over the original to update the library.
           </p>
@@ -1716,10 +1565,6 @@ function download() {
   border-radius: 20px;
   padding: 0 12px 0 10px;
 }
-.revert-btn { color: #c2410c; background: transparent; }
-.revert-btn:not(:disabled):hover { background: #ffedd5; }
-.revert-confirm { color: #f43f5e; }
-.locked { opacity: 0.4; pointer-events: none; }
 .event-field {
   font: 500 13px 'Hanken Grotesk';
   color: #1c1917;

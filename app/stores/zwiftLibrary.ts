@@ -20,20 +20,8 @@ export interface LibraryVersion {
   events: ZwoTimelineEvent[]
 }
 
-export interface LibraryPendingOpen {
-  workoutId: number
+export interface LibraryPendingOpen extends LibraryVersion {
   path: string
-  /** Disk `contentHash` the edit starts from. */
-  baseHash: string
-  /** The version to show: the draft when one exists, otherwise disk. */
-  meta: ZwoMeta
-  blocks: ZwoBlock[]
-  events: ZwoTimelineEvent[]
-  hasDraft: boolean
-  /** Disk changed under the draft and the two differ — must be resolved before saving/downloading. */
-  stale: boolean
-  /** The on-disk version, for "Revert to disk" / "Discard my edit". */
-  disk: LibraryVersion
 }
 
 export const useZwiftLibraryStore = defineStore('zwiftLibrary', () => {

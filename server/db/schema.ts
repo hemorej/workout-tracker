@@ -9,7 +9,7 @@
  *   - power_curve           — a ride's full power curve (all 14 durations); source for History
  *   - wahoo_tokens          — the single rotating Wahoo OAuth refresh token
  *   - tracked_segments / segment_efforts — starred Strava segments and the athlete's efforts
- *   - zwift_workouts / zwift_workout_drafts — mirror of the local Zwift .zwo folder + web drafts
+ *   - zwift_workouts — mirror of the local Zwift .zwo folder
  *
  * Every user-owned table cascades on user delete (workouts → power_bests also cascades).
  * Relations for Drizzle's relational query API are declared near the bottom.
@@ -527,15 +527,14 @@ export const segmentEfforts = pgTable(
 )
 
 // ---------------------------------------------------------------------------
-// zwift_workouts / zwift_workout_drafts
+// zwift_workouts
 //
 // Server-side mirror of the user's local Zwift `.zwo` workout folder, pushed
 // by the local sync daemon (daemons/cmd/zwift-workout-mirror) through the secret-authed
 // POST /api/zwift/sync. The local folder is the single source of truth:
-// `zwift_workouts` is written ONLY by that sync. Edits made in the web UI go
-// to `zwift_workout_drafts` and reach the real file only by the user
-// downloading the .zwo and saving it back into the folder (the daemon then
-// syncs it, which clears the draft — see zwift_workouts' modelHash).
+// `zwift_workouts` is written ONLY by that sync. Edits made in the web UI are
+// not stored: they reach the real file by the user downloading the .zwo and
+// saving it back into the folder.
 // ---------------------------------------------------------------------------
 
 export const zwiftWorkouts = pgTable(
@@ -563,12 +562,6 @@ export const zwiftWorkouts = pgTable(
     /** sha256 of `xml` (utf-8), computed server-side. Daemon reconcile diffs on this. */
     contentHash: text('content_hash').notNull(),
 
-    /**
-     * sha256 of the formatting-independent canonical form (meta + blocks).
-     * Equal to a draft's modelHash ⇒ the draft has been saved back to disk.
-     */
-    modelHash: text('model_hash').notNull(),
-
     durationSec: integer('duration_sec').notNull(),
 
     /** Estimated TSS (needs no FTP — power values in a .zwo are %FTP). */
@@ -595,36 +588,6 @@ export const zwiftWorkouts = pgTable(
   (table) => [
     uniqueIndex('zwift_workouts_user_path_idx').on(table.userId, table.path),
     index('zwift_workouts_user_deleted_idx').on(table.userId, table.deletedAt),
-  ],
-)
-
-export const zwiftWorkoutDrafts = pgTable(
-  'zwift_workout_drafts',
-  {
-    id: serial('id').primaryKey(),
-
-    userId: integer('user_id')
-      .references(() => users.id, { onDelete: 'cascade' })
-      .notNull(),
-
-    workoutId: integer('workout_id')
-      .references(() => zwiftWorkouts.id, { onDelete: 'cascade' })
-      .notNull(),
-
-    /** `zwift_workouts.contentHash` at the moment editing began; ≠ current ⇒ the disk file changed under the draft. */
-    baseHash: text('base_hash').notNull(),
-
-    /** The edited document, as produced by the builder's serializer. */
-    xml: text('xml').notNull(),
-
-    /** Download hash of `xml` at save time. Comparisons recompute it (`draftModelHash`). */
-    modelHash: text('model_hash').notNull(),
-
-    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [
-    uniqueIndex('zwift_workout_drafts_user_workout_idx').on(table.userId, table.workoutId),
   ],
 )
 
@@ -688,7 +651,6 @@ export type WahooToken = typeof wahooTokens.$inferSelect
 export type TrackedSegment = typeof trackedSegments.$inferSelect
 export type SegmentEffort = typeof segmentEfforts.$inferSelect
 export type ZwiftWorkout = typeof zwiftWorkouts.$inferSelect
-export type ZwiftWorkoutDraft = typeof zwiftWorkoutDrafts.$inferSelect
 
 /** Insert types (id and createdAt are optional / auto-generated) */
 export type NewUser = typeof users.$inferInsert
@@ -700,4 +662,3 @@ export type NewWahooToken = typeof wahooTokens.$inferInsert
 export type NewTrackedSegment = typeof trackedSegments.$inferInsert
 export type NewSegmentEffort = typeof segmentEfforts.$inferInsert
 export type NewZwiftWorkout = typeof zwiftWorkouts.$inferInsert
-export type NewZwiftWorkoutDraft = typeof zwiftWorkoutDrafts.$inferInsert
