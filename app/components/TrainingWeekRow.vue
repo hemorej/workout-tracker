@@ -33,9 +33,9 @@ const weekNumber = computed(() => isoWeek(props.week.monday))
 const shownDays = computed(() => withDraft(props.week.days, props.draft))
 const totals = computed(() => weekTotals(shownDays.value))
 const savedPlannedTss = computed(() => weekTotals(props.week.days).plannedTss)
-// Uncapped % for the label; the fill width is capped and the fill darkens once the target is passed.
-const pct = computed(() => (totals.value.plannedTss ? Math.round((totals.value.doneTss / totals.value.plannedTss) * 100) : 0))
-const hasBar = computed(() => isCurrent.value && totals.value.plannedTss > 0)
+// Uncapped % of the original plan (not of the projected total) for the label; the fill width is capped and the fill darkens once the target is passed.
+const pct = computed(() => (totals.value.targetTss ? Math.round((totals.value.doneTss / totals.value.targetTss) * 100) : 0))
+const hasBar = computed(() => isCurrent.value && totals.value.targetTss > 0)
 const showRidden = computed(() => isCurrent.value || isPast.value)
 
 const matchCount = computed(() => props.matches ? props.week.days.filter(d => props.matches!.has(d.date)).length : 0)
@@ -104,10 +104,12 @@ const matchCount = computed(() => props.matches ? props.week.days.filter(d => pr
         class="mt-2.5 flex items-center gap-2"
         :class="!hasBar && 'invisible'"
         :aria-hidden="!hasBar || undefined"
+        :title="`${pct}% of the ${totals.targetTss} TSS planned`"
       >
         <span
           class="block h-1.5 flex-1 overflow-hidden rounded-[3px] bg-orange-200"
           role="progressbar"
+          aria-label="Progress against the week's plan"
           :aria-valuenow="pct"
           aria-valuemin="0"
           :aria-valuemax="Math.max(100, pct)"
