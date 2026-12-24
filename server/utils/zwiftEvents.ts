@@ -52,6 +52,13 @@ import { getCachedZwiftData, setCachedZwiftData } from './zwiftEventsCache'
 // Climb portals
 // ---------------------------------------------------------------------------
 
+/**
+ * Cap on each upstream fetch, body included, so a hung site degrades to "no data"
+ * instead of holding back the other half of the dialog. No retry: it would double the wait.
+ */
+const UPSTREAM_TIMEOUT_MS = 8_000
+const upstreamOptions = () => ({ signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), retry: 0 as const })
+
 const CLIMBS_TTL_MS = 6 * 60 * 60 * 1_000
 
 export interface ClimbPortalEntry {
@@ -172,7 +179,7 @@ async function fetchCachedHtml(cacheKey: string, url: string): Promise<string | 
   if (cached) return cached as string
 
   try {
-    const html = await $fetch<string>(url, { responseType: 'text' })
+    const html = await $fetch<string>(url, { ...upstreamOptions(), responseType: 'text' })
     setCachedZwiftData(cacheKey, html)
     return html
   }
@@ -301,7 +308,7 @@ export async function fetchTodaysRaceEvents(): Promise<RaceEventEntry[]> {
   let events = getCachedZwiftData('races-raw') as ZwiftUpcomingEvent[] | null
   if (!events) {
     try {
-      events = await $fetch<ZwiftUpcomingEvent[]>('https://us-or-rly101.zwift.com/api/public/events/upcoming')
+      events = await $fetch<ZwiftUpcomingEvent[]>('https://us-or-rly101.zwift.com/api/public/events/upcoming', upstreamOptions())
       setCachedZwiftData('races-raw', events)
     }
     catch (err: unknown) {
