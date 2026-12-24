@@ -169,7 +169,7 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
         <div
           v-for="(period, i) in periods"
           :key="period.key"
-          class="grid grid-cols-[1fr_auto] items-baseline gap-x-2.5 gap-y-0.5 px-3.5 py-2.5 transition-colors hover:bg-stone-100 sm:flex sm:items-center sm:gap-4 sm:px-6 sm:py-2"
+          class="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-2.5 gap-y-0.5 px-3.5 py-2.5 transition-colors hover:bg-stone-100 sm:flex sm:items-center sm:gap-4 sm:px-6 sm:py-2"
           :class="i % 2 === 0 ? 'bg-stone-50' : 'bg-white'"
         >
           <!-- Period label (col 1 / row 1) — desktop keeps the workout count beneath it -->
@@ -180,13 +180,13 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
             </p>
           </div>
 
-          <!-- Headline TSS (col 2 / row 1) — phone only -->
-          <p class="text-right text-[13.5px] font-semibold tabular-nums text-stone-900 sm:hidden">
+          <!-- Headline TSS (col 3 / row 1) — phone only -->
+          <p class="col-start-3 row-start-1 text-right text-[13.5px] font-semibold tabular-nums text-stone-900 sm:hidden">
             {{ period.tssTotal }} TSS
           </p>
 
-          <!-- Meta line (col 1 / row 2) — phone only, one nowrap string -->
-          <p class="whitespace-nowrap text-[11.5px] tabular-nums text-stone-500 sm:hidden">
+          <!-- Meta line (row 2, full width) — phone only -->
+          <p class="col-span-3 text-[11.5px] tabular-nums text-stone-500 sm:hidden">
             {{ period.workoutCount }} workout{{ period.workoutCount !== 1 ? 's' : '' }}
             · {{ formatHours(period.hoursTotal) }}
             · {{ period.kmTotal }} km
@@ -209,8 +209,8 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
             </span>
           </div>
 
-          <!-- Indicators — col 2 / row 2 on phone; fixed-width slot on desktop -->
-          <div class="flex items-center gap-1.5 justify-self-end sm:w-32 sm:shrink-0 sm:justify-end">
+          <!-- Indicators — beside the label on phone (col 2 / row 1); fixed-width slot on desktop -->
+          <div class="col-start-2 row-start-1 flex flex-wrap items-center gap-1.5 sm:w-32 sm:shrink-0 sm:justify-end">
             <!-- FTP update -->
             <span
               v-if="period.hasFtp"
