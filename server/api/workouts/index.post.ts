@@ -224,37 +224,42 @@ export default defineEventHandler(async (event) => {
 
   // ── Insert ────────────────────────────────────────────────────────────────
 
-  const inserted = await db
-    .insert(workouts)
-    .values({
+  // One transaction: a ride saved without its power data would block a retry (409).
+  const newWorkout = await db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(workouts)
+      .values({
+        userId: user.id,
+        date,
+        name: body.name.trim(),
+        durationMinutes,
+        distanceKm,
+        elevationGainM,
+        tss,
+        rpe,
+        notes,
+        ftpWatts,
+        rideType,
+        fitData,
+        laps,
+        stravaActivityId,
+      })
+      .returning()
+
+    const row = inserted[0]
+    if (!row) {
+      throw createError({ statusCode: 500, statusMessage: 'Failed to create workout.' })
+    }
+
+    await recordRidePowerBests(tx, {
       userId: user.id,
+      workoutId: row.id,
       date,
-      name: body.name.trim(),
-      durationMinutes,
-      distanceKm,
-      elevationGainM,
-      tss,
-      rpe,
-      notes,
-      ftpWatts,
-      rideType,
-      fitData,
-      laps,
-      stravaActivityId,
+      curve: curveInput,
+      prCandidates: pbInput,
     })
-    .returning()
 
-  const newWorkout = inserted[0]
-  if (!newWorkout) {
-    throw createError({ statusCode: 500, statusMessage: 'Failed to create workout.' })
-  }
-
-  await recordRidePowerBests(db, {
-    userId: user.id,
-    workoutId: newWorkout.id,
-    date,
-    curve: curveInput,
-    prCandidates: pbInput,
+    return row
   })
 
   // Invalidate the metrics cache so the next GET recomputes with the new workout

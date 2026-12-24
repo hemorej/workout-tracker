@@ -89,66 +89,69 @@ export async function ingestFitRide(input: IngestFitRideInput): Promise<IngestFi
     .where(and(eq(workouts.userId, userId), eq(workouts.date, rideDate)))
     .limit(1)
 
-  let workoutId: number
-  let name = resolved.name
-  let created = false
-  if (!existing) {
-    const [inserted] = await db
-      .insert(workouts)
-      .values({
-        userId,
-        date: rideDate,
-        name,
-        durationMinutes,
-        distanceKm,
-        elevationGainM: fields.elevationGainM,
-        tss: fields.tss,
-        rpe: null,
-        notes: null,
-        ftpWatts: null,
-        rideType,
-        fitData: fields.fitData,
-        laps: fields.laps,
-        stravaActivityId,
-        celebratePending: true,
-      })
-      .returning()
-    if (!inserted) throw new Error('workout insert returned no row')
-    workoutId = inserted.id
-    created = true
-    log.info('workouts.ingest_created', { requestId, source, workoutId, tss: fields.tss, nameSource: resolved.source })
-  }
-  else {
-    // Overwrite the FIT-derived fields; keep manual name/notes/rpe/ftp.
-    await db
-      .update(workouts)
-      .set({
-        durationMinutes,
-        distanceKm,
-        elevationGainM: fields.elevationGainM,
-        tss: fields.tss,
-        rideType,
-        fitData: fields.fitData,
-        laps: fields.laps,
-        stravaActivityId: existing.stravaActivityId ?? stravaActivityId,
-      })
-      .where(and(eq(workouts.id, existing.id), eq(workouts.userId, userId)))
-    workoutId = existing.id
-    name = existing.name
-    log.info('workouts.ingest_updated', { requestId, source, workoutId, tss: fields.tss })
-  }
+  const name = existing?.name ?? resolved.name
+  const created = !existing
 
-  // Full curve → power_curve; only durations above the trailing-8-week max
-  // become PR rows (power_bests).
-  await recordRidePowerBests(db, {
-    userId,
-    workoutId,
-    date: rideDate,
-    curve: fields.powerCurve,
-    prCandidates: fields.powerBests,
+  // One transaction, so a failure can't leave the ride without its power data.
+  const workoutId = await db.transaction(async (tx) => {
+    let id: number
+    if (!existing) {
+      const [inserted] = await tx
+        .insert(workouts)
+        .values({
+          userId,
+          date: rideDate,
+          name,
+          durationMinutes,
+          distanceKm,
+          elevationGainM: fields.elevationGainM,
+          tss: fields.tss,
+          rpe: null,
+          notes: null,
+          ftpWatts: null,
+          rideType,
+          fitData: fields.fitData,
+          laps: fields.laps,
+          stravaActivityId,
+          celebratePending: true,
+        })
+        .returning({ id: workouts.id })
+      if (!inserted) throw new Error('workout insert returned no row')
+      id = inserted.id
+    }
+    else {
+      // Overwrite the FIT-derived fields; keep manual name/notes/rpe/ftp.
+      await tx
+        .update(workouts)
+        .set({
+          durationMinutes,
+          distanceKm,
+          elevationGainM: fields.elevationGainM,
+          tss: fields.tss,
+          rideType,
+          fitData: fields.fitData,
+          laps: fields.laps,
+          stravaActivityId: existing.stravaActivityId ?? stravaActivityId,
+        })
+        .where(and(eq(workouts.id, existing.id), eq(workouts.userId, userId)))
+      id = existing.id
+    }
+
+    // Full curve → power_curve; only durations above the trailing-8-week max
+    // become PR rows (power_bests).
+    await recordRidePowerBests(tx, {
+      userId,
+      workoutId: id,
+      date: rideDate,
+      curve: fields.powerCurve,
+      prCandidates: fields.powerBests,
+    })
+    return id
   })
 
   invalidateMetrics(userId)
+  if (created) log.info('workouts.ingest_created', { requestId, source, workoutId, tss: fields.tss, nameSource: resolved.source })
+  else log.info('workouts.ingest_updated', { requestId, source, workoutId, tss: fields.tss })
 
   return { workoutId, created, name, nameSource: resolved.source, tss: fields.tss }
 }

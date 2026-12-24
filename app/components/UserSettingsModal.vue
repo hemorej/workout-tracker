@@ -21,26 +21,32 @@ const emit = defineEmits<{
 const toast = useToast()
 const isLoading = ref(false)
 const isSaving = ref(false)
+/** Save replaces both fields, so the form stays hidden until the stored values are in. */
+const loadFailed = ref(false)
 
 const weightKg = ref<number | null>(null)
 const trainingPlan = ref('')
 
-onMounted(async () => {
+async function loadSettings() {
   isLoading.value = true
+  loadFailed.value = false
   try {
     const data = await $fetch<{ weightKg: number | null, trainingPlan: string | null }>('/api/users/me')
     weightKg.value = data.weightKg
     trainingPlan.value = data.trainingPlan ?? ''
   }
   catch {
-    toast.add({ title: "Couldn't load your settings", color: 'error' })
+    loadFailed.value = true
   }
   finally {
     isLoading.value = false
   }
-})
+}
+
+onMounted(loadSettings)
 
 async function handleSubmit() {
+  if (isLoading.value || loadFailed.value) return
   if (weightKg.value !== null && weightKg.value <= 0) {
     toast.add({ title: 'Weight must be greater than 0.', color: 'error' })
     return
@@ -73,6 +79,13 @@ async function handleSubmit() {
   <form method="post" @submit.prevent="handleSubmit" class="space-y-5">
     <div v-if="isLoading" class="flex justify-center py-10">
       <BikeSpinner :size="24" class="text-stone-300" />
+    </div>
+
+    <div v-else-if="loadFailed" class="space-y-4 py-6 text-center">
+      <p class="text-sm text-stone-500">Couldn't load your settings.</p>
+      <UButton type="button" variant="soft" icon="i-heroicons-arrow-path" @click="loadSettings">
+        Try again
+      </UButton>
     </div>
 
     <template v-else>
