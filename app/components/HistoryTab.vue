@@ -181,7 +181,7 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
           </div>
 
           <!-- Headline TSS (col 3 / row 1) — phone only -->
-          <p class="col-start-3 row-start-1 text-right text-[13.5px] font-semibold tabular-nums text-stone-900 sm:hidden">
+          <p class="col-start-3 row-start-1 min-w-[4.5rem] text-right text-[13.5px] font-semibold tabular-nums text-stone-900 sm:hidden">
             {{ period.tssTotal }} TSS
           </p>
 
@@ -209,8 +209,8 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
             </span>
           </div>
 
-          <!-- Indicators — beside the label on phone (col 2 / row 1); fixed-width slot on desktop -->
-          <div class="col-start-2 row-start-1 flex flex-wrap items-center gap-1.5 sm:w-32 sm:shrink-0 sm:justify-end">
+          <!-- Indicators — against the TSS on phone (col 2 / row 1); fixed-width slot on desktop -->
+          <div class="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1.5 sm:w-32 sm:shrink-0 sm:justify-end">
             <!-- FTP update -->
             <span
               v-if="period.hasFtp"
