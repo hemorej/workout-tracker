@@ -382,7 +382,8 @@ All routes require a valid session cookie except `/api/auth/login`, `/api/auth/r
 | PUT | `/api/planned-workouts` | Upsert one planned workout (only the fields sent are overwritten) |
 | PUT | `/api/planned-workouts/batch` | Transactional multi-upsert/delete (Suggest plan Apply / Undo) |
 | DELETE | `/api/planned-workouts/:date` | Delete a planned workout by date |
-| GET | `/api/history?groupBy=week\|month\|year` | Aggregated history periods (TSS, hours, km, elevation) + power bests panel |
+| GET | `/api/history` | Aggregated history (TSS, hours, km, elevation) by week, month and year, + current FTP |
+| GET | `/api/history/power-bests` | Power bests panel (last 8 weeks vs all time) + weight |
 | GET | `/api/metrics/series?weeks=8` | Daily CTL/TSB series for charting |
 | GET | `/api/users/me` · PUT `/api/users/me` | Read / update weight, training plan |
 | GET | `/api/ftp/current` | Current FTP (latest `ftp_watts` marker, fallback 230) |

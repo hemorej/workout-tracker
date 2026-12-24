@@ -1,34 +1,22 @@
 /**
- * GET /api/history?groupBy=week|month|year
+ * GET /api/history
  *
- * Returns aggregated training history grouped by the requested period,
- * plus a power-bests panel (last 8 weeks vs all time) and current FTP.
- *
- * The power-bests panel ranks every known effort — each ride's FULL power
- * curve (`power_curve`) plus PR rows (`power_bests`). "Last 8
- * Weeks" is the true rolling max over the trailing 56 days; "All Time" is the
- * top 3 DISTINCT values (ties skipped, the next-highest fills the slot).
+ * Returns the training history aggregated by week, month and year (all three at
+ * once, so switching views needs no refetch) plus the current FTP. The
+ * power-bests panel has its own endpoint, power-bests.get.ts.
  *
  * Response shape:
  * {
- *   periods:          PeriodEntry[]   — newest first; { key, label, tssTotal, hoursTotal,
- *                                       kmTotal, elevationTotal, workoutCount, hasFtp, ftpWatts, hasPowerBests }
- *   powerBestsPanel:  {
- *     last8Weeks: Record<duration, watts>,     // single best value
- *     allTime:    Record<duration, watts[]>,   // top 3, descending
- *     durations:  duration[],
- *     bestMeta:   Record<duration, { date: string, isFresh: boolean }>,
- *   }
- *   currentFtp:       number | null
- *   weightKg:         number | null
+ *   periods:     Record<'week' | 'month' | 'year', PeriodEntry[]>  — newest first; PeriodEntry =
+ *                { key, label, tssTotal, hoursTotal, kmTotal, elevationTotal,
+ *                  workoutCount, hasFtp, ftpWatts, hasPowerBests }
+ *   currentFtp:  number | null
  * }
  */
 
 import { eq, asc, sql } from 'drizzle-orm'
-import { workouts, users, POWER_BEST_DURATIONS } from '../../db/schema'
+import { workouts } from '../../db/schema'
 import { useDB } from '../../db'
-import { getPowerBestCandidates } from '../../utils/powerBests'
-import { EIGHT_WEEKS_MS, topDistinctWatts } from '../../../shared/utils/powerBestRules'
 
 type GroupBy = 'week' | 'month' | 'year'
 
@@ -63,44 +51,18 @@ function formatLabel(key: string, groupBy: GroupBy): string {
   return `${fmt(monday)} – ${fmt(sunday)}`
 }
 
-export default defineEventHandler(async (event) => {
-  const { user } = await requireUserSession(event)
+interface HistoryRow {
+  date: string
+  tss: number
+  durationMinutes: number
+  distanceKm: number | null
+  elevationGainM: number | null
+  ftpWatts: number | null
+  hasPowerBests: boolean
+}
 
-  const rawQuery = getQuery(event)
-  const groupBy: GroupBy = (['week', 'month', 'year'] as const).includes(rawQuery.groupBy as GroupBy)
-    ? (rawQuery.groupBy as GroupBy)
-    : 'month'
-
-  const db = useDB()
-
-  // The three reads are independent, so run them concurrently. `hasPowerBests`
-  // is an EXISTS subquery rather than a second query with every workout id in
-  // an IN list. Table names are written out in the subquery on purpose: Drizzle
-  // drops qualifiers in single-table selects, which would bind `id` to pb.id.
-  const [allWorkouts, candidates, [userRow]] = await Promise.all([
-    db
-      .select({
-        id: workouts.id,
-        date: workouts.date,
-        tss: workouts.tss,
-        durationMinutes: workouts.durationMinutes,
-        distanceKm: workouts.distanceKm,
-        elevationGainM: workouts.elevationGainM,
-        ftpWatts: workouts.ftpWatts,
-        hasPowerBests: sql<boolean>`exists (select 1 from power_bests pb where pb.workout_id = workouts.id)`,
-      })
-      .from(workouts)
-      .where(eq(workouts.userId, user.id))
-      .orderBy(asc(workouts.date)),
-    getPowerBestCandidates(db, user.id),
-    db
-      .select({ weightKg: users.weightKg })
-      .from(users)
-      .where(eq(users.id, user.id)),
-  ])
-
-  // ── Group workouts into periods ────────────────────────────────────────────
-
+/** Totals per period, newest first. `rows` must be sorted by date ascending. */
+function groupPeriods(rows: HistoryRow[], groupBy: GroupBy) {
   const periodMap = new Map<string, {
     tssTotal: number
     minutesTotal: number
@@ -112,7 +74,7 @@ export default defineEventHandler(async (event) => {
     ftpWatts: number | null
   }>()
 
-  for (const w of allWorkouts) {
+  for (const w of rows) {
     const key = getPeriodKey(w.date, groupBy)
     if (!periodMap.has(key)) {
       periodMap.set(key, {
@@ -141,7 +103,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const periods = [...periodMap.keys()]
+  return [...periodMap.keys()]
     .sort()
     .reverse()
     .map((key) => {
@@ -159,60 +121,36 @@ export default defineEventHandler(async (event) => {
         ftpWatts: p.ftpWatts,
       }
     })
+}
 
-  // ── Power bests panel ─────────────────────────────────────────────────────
+export default defineEventHandler(async (event) => {
+  const { user } = await requireUserSession(event)
 
-  const cutoffStr = new Date(Date.now() - EIGHT_WEEKS_MS).toISOString().slice(0, 10)
-
-  // Merge candidates from both sources — saved workout bests (tied to a workout date)
-  // and Wahoo-derived bests (tied to an activity date) — before ranking. Shared
-  // with the write-time best-effort filter (server/utils/powerBests.ts) so the
-  // "Last 8 Weeks"/"All Time" columns here and what gets saved as a best effort
-  // on a workout can never drift apart.
-  const candidatesByDuration = new Map<string, { watts: number; date: string }[]>()
-  for (const c of candidates) {
-    const list = candidatesByDuration.get(c.duration)
-    if (list) list.push({ watts: c.watts, date: c.date })
-    else candidatesByDuration.set(c.duration, [{ watts: c.watts, date: c.date }])
-  }
-
-  const last8wBests: Record<string, number> = {}
-  const allTimeTop3: Record<string, number[]> = {}
-  const bestMeta: Record<string, { date: string; isFresh: boolean }> = {}
-
-  for (const [duration, candidates] of candidatesByDuration) {
-    const sorted = [...candidates].sort((a, b) => b.watts - a.watts)
-    allTimeTop3[duration] = topDistinctWatts(sorted.map((c) => c.watts))
-
-    const best8w = sorted.find((c) => c.date >= cutoffStr)
-    if (best8w) last8wBests[duration] = best8w.watts
-
-    const top = sorted[0]!
-    bestMeta[duration] = {
-      date: top.date,
-      isFresh: best8w != null && best8w.watts === top.watts,
-    }
-  }
-
-  // Current FTP: most recent non-null ftpWatts (allWorkouts sorted asc, so last wins)
-  const currentFtp = allWorkouts.filter((w) => w.ftpWatts != null).at(-1)?.ftpWatts ?? null
-
-  const weightKg = userRow?.weightKg ?? null
-
-  // Surface which durations have any data for the panel
-  const durationsWithData = POWER_BEST_DURATIONS.filter(
-    (d) => allTimeTop3[d]?.length,
-  )
+  // `hasPowerBests` is an EXISTS subquery rather than a second query with every
+  // workout id in an IN list. Table names are written out in the subquery on
+  // purpose: Drizzle drops qualifiers in single-table selects, which would bind
+  // `id` to pb.id.
+  const rows = await useDB()
+    .select({
+      date: workouts.date,
+      tss: workouts.tss,
+      durationMinutes: workouts.durationMinutes,
+      distanceKm: workouts.distanceKm,
+      elevationGainM: workouts.elevationGainM,
+      ftpWatts: workouts.ftpWatts,
+      hasPowerBests: sql<boolean>`exists (select 1 from power_bests pb where pb.workout_id = workouts.id)`,
+    })
+    .from(workouts)
+    .where(eq(workouts.userId, user.id))
+    .orderBy(asc(workouts.date))
 
   return {
-    periods,
-    powerBestsPanel: {
-      last8Weeks: last8wBests,
-      allTime: allTimeTop3,
-      durations: durationsWithData,
-      bestMeta,
+    periods: {
+      week: groupPeriods(rows, 'week'),
+      month: groupPeriods(rows, 'month'),
+      year: groupPeriods(rows, 'year'),
     },
-    currentFtp,
-    weightKg,
+    // The latest marker (rows are sorted by date ascending)
+    currentFtp: rows.findLast(w => w.ftpWatts != null)?.ftpWatts ?? null,
   }
 })
