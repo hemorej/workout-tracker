@@ -565,6 +565,7 @@ function addFreeRide() {
 function clearWorkout() {
   blocks.value = []
   events.value = []
+  zoneType.value = null
   selectedId.value = null
   exitLibraryEditing()
 }
