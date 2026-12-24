@@ -114,9 +114,8 @@ function pagerNewer() {
 /** Points the pager at `date`, loading older weeks first when a search result predates them. */
 async function showInPager(date: string) {
   try {
-    while (training.days[0] && training.days[0].date > date) {
-      if (!(await training.loadOlder())) return
-    }
+    const first = training.days[0]
+    if (first && first.date > date && !(await training.loadBackTo(date))) return
   }
   catch {
     toast.add({ title: 'Could not load older weeks', color: 'error' })

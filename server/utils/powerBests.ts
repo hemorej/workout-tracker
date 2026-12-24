@@ -14,13 +14,17 @@
  */
 
 import { and, eq, ne } from 'drizzle-orm'
+import { unionAll } from 'drizzle-orm/pg-core'
 import { powerBests, powerCurve, workouts, POWER_BEST_DURATIONS } from '../db/schema'
-import { useDB } from '../db'
+import type { useDB } from '../db'
 import {
   findNewBestEfforts,
   type DatedPowerEffort,
   type PowerEffort,
 } from '../../shared/utils/powerBestRules'
+
+/** The pooled client or an open transaction. */
+type Db = Pick<ReturnType<typeof useDB>, 'select' | 'insert' | 'delete'>
 
 /** One known best (duration → watts) with the date it was achieved. */
 export type PowerBestCandidate = DatedPowerEffort
@@ -58,7 +62,7 @@ export function parsePowerEntries(raw: unknown, label: string): PowerEffort[] {
  * so a ride can't be its own baseline.
  */
 export async function getPowerBestCandidates(
-  db: ReturnType<typeof useDB>,
+  db: Db,
   userId: number,
   excludeWorkoutId?: number,
 ): Promise<PowerBestCandidate[]> {
@@ -67,7 +71,8 @@ export async function getPowerBestCandidates(
       ? and(eq(workouts.userId, userId), ne(workouts.id, excludeWorkoutId))
       : eq(workouts.userId, userId)
 
-  const [curve, prs] = await Promise.all([
+  // One query, since a transaction's single connection can't run two at once.
+  return unionAll(
     db
       .select({ duration: powerCurve.duration, watts: powerCurve.watts, date: workouts.date })
       .from(powerCurve)
@@ -78,9 +83,7 @@ export async function getPowerBestCandidates(
       .from(powerBests)
       .innerJoin(workouts, eq(powerBests.workoutId, workouts.id))
       .where(scope()),
-  ])
-
-  return [...curve, ...prs]
+  )
 }
 
 /**
@@ -90,7 +93,7 @@ export async function getPowerBestCandidates(
  * baseline via `excludeWorkoutId`.
  */
 export async function filterNewBestEfforts(
-  db: ReturnType<typeof useDB>,
+  db: Db,
   userId: number,
   workoutDate: string,
   candidates: PowerEffort[],
@@ -107,9 +110,12 @@ export async function filterNewBestEfforts(
  *   - `prCandidates` (if given) are filtered down to genuine PRs and fully
  *     replace the workout's `power_bests` rows.
  * Either left undefined ⇒ that table is untouched.
+ *
+ * Call it in the same transaction as the workout write, so a failure can't
+ * leave a ride saved without its power data.
  */
 export async function recordRidePowerBests(
-  db: ReturnType<typeof useDB>,
+  db: Db,
   input: {
     userId: number
     workoutId: number

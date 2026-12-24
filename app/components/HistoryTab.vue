@@ -4,20 +4,17 @@
  *
  * Two views behind one sub-tab bar:
  *  - Week / Month / Year — aggregated ride totals (TSS, hours, distance,
- *    elevation, ride count) grouped by the selected period, from GET /api/history.
+ *    elevation, ride count) from GET /api/history, which returns all three
+ *    groupings at once so switching between them is instant.
  *  - ⚡️PBs — the power-bests panel: best-ever power for each duration,
  *    grouped into effort bands (Sprint … Endurance), with a bar scaled to a
- *    fixed %FTP ceiling and a notch marking the last-8-weeks best.
- *
- * `groupBy` drives the API query; `activeView` also covers the non-grouping
- * 'bests' view, so selectTab() only mirrors it back into `groupBy` for the
- * three period tabs.
+ *    fixed %FTP ceiling and a notch marking the last-8-weeks best. Loaded from
+ *    GET /api/history/power-bests the first time it's opened.
  */
 
 type GroupBy = 'week' | 'month' | 'year'
 type ActiveView = GroupBy | 'bests' | 'segments'
 
-const groupBy = ref<GroupBy>('month')
 const activeView = ref<ActiveView>('month')
 
 const tabs = [
@@ -28,17 +25,23 @@ const tabs = [
   { id: 'segments', label: 'Segments', icon: null }, // mountain — inline SVG (MountainIcon.vue)
 ] as const
 
-const NON_PERIOD_VIEWS = ['bests', 'segments'] as const
+const { data, pending } = useFetch('/api/history')
+const { data: bestsPanel, status: bestsStatus, execute: loadBests } = useFetch('/api/history/power-bests', { immediate: false })
 
-/** Switch sub-tab; keep `groupBy` in sync for the three period views. */
+const periods = computed(() =>
+  activeView.value === 'bests' || activeView.value === 'segments' ? [] : data.value?.periods[activeView.value] ?? [],
+)
+
+/** Segments loads its own data; PBs needs the FTP from `data` as well as its panel. */
+const isLoading = computed(() => {
+  if (activeView.value === 'segments') return false
+  return pending.value || (activeView.value === 'bests' && bestsStatus.value === 'pending')
+})
+
 function selectTab(id: ActiveView) {
   activeView.value = id
-  if (!(NON_PERIOD_VIEWS as readonly string[]).includes(id)) groupBy.value = id as GroupBy
+  if (id === 'bests' && (bestsStatus.value === 'idle' || bestsStatus.value === 'error')) loadBests()
 }
-
-const { data, pending } = useFetch('/api/history', {
-  query: computed(() => ({ groupBy: groupBy.value })),
-})
 
 function formatHours(h: number): string {
   const hours = Math.floor(h)
@@ -74,9 +77,9 @@ function formatBestDate(iso: string | null) {
 }
 
 const bands = computed(() => {
-  const panel = data.value?.powerBestsPanel
+  const panel = bestsPanel.value
   const ftp = data.value?.currentFtp ?? null
-  const kg = data.value?.weightKg ?? null
+  const kg = panel?.weightKg ?? null
   if (!panel?.durations?.length) return []
 
   return BANDS.map((band) => {
@@ -143,8 +146,8 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
       </span>
     </div>
 
-    <!-- Loading (period + PBs views only — the Segments panel loads its own) -->
-    <div v-if="pending && activeView !== 'segments'" class="flex justify-center py-16">
+    <!-- Loading -->
+    <div v-if="isLoading" class="flex justify-center py-16">
       <BikeSpinner :size="24" class="text-stone-300" />
     </div>
 
@@ -154,7 +157,7 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
     <!-- ── Period rows (week / month / year) ──────────────────────────── -->
     <template v-else-if="activeView !== 'bests'">
       <!-- Empty state -->
-      <div v-if="!data?.periods?.length" class="text-center py-16">
+      <div v-if="!periods.length" class="text-center py-16">
         <p class="text-stone-300 text-4xl mb-4">○</p>
         <p class="text-sm font-medium text-stone-500">No workouts logged yet</p>
       </div>
@@ -164,7 +167,7 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
         class="bg-white rounded-xl border border-stone-100 overflow-hidden"
       >
         <div
-          v-for="(period, i) in data.periods"
+          v-for="(period, i) in periods"
           :key="period.key"
           class="grid grid-cols-[1fr_auto] items-baseline gap-x-2.5 gap-y-0.5 px-3.5 py-2.5 transition-colors hover:bg-stone-100 sm:flex sm:items-center sm:gap-4 sm:px-6 sm:py-2"
           :class="i % 2 === 0 ? 'bg-stone-50' : 'bg-white'"
@@ -239,7 +242,7 @@ const freshCount = computed(() => bands.value.flatMap((b) => b.rows).filter((r) 
     <template v-else>
       <!-- No data state -->
       <div
-        v-if="!data?.powerBestsPanel?.durations?.length"
+        v-if="!bestsPanel?.durations?.length"
         class="bg-white rounded-xl border border-stone-100 px-5 py-8 text-sm text-stone-300 text-center"
       >
         No power bests recorded

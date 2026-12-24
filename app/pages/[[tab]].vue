@@ -95,9 +95,11 @@ useHead({
   title: computed(() => tabs.find(t => t.id === activeTab.value)?.title ?? 'Training'),
 })
 
-/** Sets the active tab and pushes the matching URL (`/` for the default Training tab) */
+/**
+ * Navigates to a tab's URL (`/` for the default Training tab). Doesn't set
+ * activeTab: navigating remounts the page, so that would mount the new tab twice.
+ */
 function setTab(id: TabId) {
-  activeTab.value = id
   navigateTo(id === 'training' ? '/' : `/${id}`)
 }
 

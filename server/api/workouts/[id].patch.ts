@@ -213,39 +213,43 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const updated = await db
-    .update(workouts)
-    .set({
-      date,
-      name: body.name.trim(),
-      durationMinutes,
-      distanceKm,
-      elevationGainM,
-      tss,
-      rpe,
-      notes,
-      ftpWatts,
-      rideType,
-      fitData,
-      laps,
-    })
-    .where(and(eq(workouts.id, id), eq(workouts.userId, user.id)))
-    .returning()
+  const updatedWorkout = await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(workouts)
+      .set({
+        date,
+        name: body.name.trim(),
+        durationMinutes,
+        distanceKm,
+        elevationGainM,
+        tss,
+        rpe,
+        notes,
+        ftpWatts,
+        rideType,
+        fitData,
+        laps,
+      })
+      .where(and(eq(workouts.id, id), eq(workouts.userId, user.id)))
+      .returning()
 
-  const updatedWorkout = updated[0]
-  if (!updatedWorkout) {
-    throw createError({ statusCode: 404, statusMessage: 'Workout not found.' })
-  }
+    const row = updated[0]
+    if (!row) {
+      throw createError({ statusCode: 404, statusMessage: 'Workout not found.' })
+    }
 
-  if (pbInput || curveInput) {
-    await recordRidePowerBests(db, {
-      userId: user.id,
-      workoutId: id,
-      date: updatedWorkout.date,
-      curve: curveInput,
-      prCandidates: pbInput,
-    })
-  }
+    if (pbInput || curveInput) {
+      await recordRidePowerBests(tx, {
+        userId: user.id,
+        workoutId: id,
+        date: row.date,
+        curve: curveInput,
+        prCandidates: pbInput,
+      })
+    }
+
+    return row
+  })
 
   invalidateMetrics(user.id)
 

@@ -76,15 +76,17 @@ const zoneTypeItems = computed(() => [
   })),
   { label: 'No type', value: null, dot: '', selected: zoneType.value === null, onSelect: () => { zoneType.value = null } },
 ])
-const ftp = ref(240)
+/** Shown until the stored FTP loads; same as the server's fallback (server/utils/ftp.ts). */
+const DEFAULT_FTP = 230
+const ftp = ref(DEFAULT_FTP)
 
 // Seed FTP from the athlete's most recent logged value (same field HistoryTab
 // shows) so the builder doesn't default to a stale/generic number. Still a
 // plain local ref after that — the user can override it and it won't be
-// clobbered, matching this component's "local state only" design.
-const { data: currentFtpData } = useFetch<{ currentFtp: number | null }>('/api/history')
+// clobbered, even if they type before the response arrives.
+const { data: currentFtpData } = useFetch<{ currentFtp: number }>('/api/ftp/current')
 watch(currentFtpData, (data) => {
-  if (data?.currentFtp) ftp.value = data.currentFtp
+  if (data?.currentFtp && ftp.value === DEFAULT_FTP) ftp.value = data.currentFtp
 }, { immediate: true })
 
 const nextId = ref(1)

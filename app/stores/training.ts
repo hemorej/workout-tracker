@@ -7,7 +7,7 @@
  * older weeks are prepended on demand and "Add week" appends blank ones.
  *
  * Actions:
- *   fetchInitial / loadOlder / refreshFrom  — load and refresh the range
+ *   fetchInitial / loadOlder / loadBackTo / refreshFrom — load and refresh the range
  *   addWorkout / updateWorkout / deleteWorkout — ride writes, then refresh from that day on
  *   savePlan / clearPlan / swapPlans        — plan writes; projections recompute locally
  *   addWeek / extendTo                      — append blank weeks (client-side until a day is saved)
@@ -106,24 +106,42 @@ export const useTrainingStore = defineStore('training', () => {
     }
   }
 
-  /** Prepends the previous OLDER_WEEKS weeks. Returns false when there was nothing to load. */
-  async function loadOlder() {
+  /**
+   * Prepends every week from `date`'s up to the first loaded one, in as few
+   * requests as the server's cap allows. Returns false when there was nothing to load.
+   */
+  async function loadBackTo(date: string) {
     const first = days.value[0]
-    if (!first || !hasOlder.value || isLoadingOlder.value) return false
+    const from = mondayOf(date)
+    if (!first || from >= first.date || !hasOlder.value || isLoadingOlder.value) return false
     isLoadingOlder.value = true
     try {
-      const data = await $fetch<TrainingDaysResponse>('/api/training/days', {
-        query: { from: addDaysIso(first.date, -OLDER_WEEKS * 7), to: addDaysIso(first.date, -1) },
-      })
-      days.value = [...data.days, ...days.value]
+      const last = addDaysIso(first.date, -1)
+      const older: TrainingDay[] = []
+      let olderRemain = false
+      for (let start = from; start <= last; start = addDaysIso(start, MAX_FETCH_WEEKS * 7)) {
+        const chunkEnd = addDaysIso(start, MAX_FETCH_WEEKS * 7 - 1)
+        const data = await $fetch<TrainingDaysResponse>('/api/training/days', {
+          query: { from: start, to: chunkEnd < last ? chunkEnd : last },
+        })
+        if (start === from) olderRemain = data.hasOlder
+        older.push(...data.days)
+      }
+      days.value = [...older, ...days.value]
       // Prepended weeks must not count as preview-appended ones when Discard trims.
-      if (previewBaseLength.value != null) previewBaseLength.value += data.days.length
-      hasOlder.value = data.hasOlder
+      if (previewBaseLength.value != null) previewBaseLength.value += older.length
+      hasOlder.value = olderRemain
       return true
     }
     finally {
       isLoadingOlder.value = false
     }
+  }
+
+  /** Prepends the previous OLDER_WEEKS weeks. Returns false when there was nothing to load. */
+  async function loadOlder() {
+    const first = days.value[0]
+    return first ? loadBackTo(addDaysIso(first.date, -OLDER_WEEKS * 7)) : false
   }
 
   /**
@@ -331,7 +349,7 @@ export const useTrainingStore = defineStore('training', () => {
   return {
     days, summary, hasOlder, isLoading, isLoadingOlder, error, revision, draft, suggestPhase, suggestWeeks,
     currentMonday, currentWeek,
-    fetchInitial, loadOlder, refreshFrom, addWorkout, updateWorkout, deleteWorkout,
+    fetchInitial, loadOlder, loadBackTo, refreshFrom, addWorkout, updateWorkout, deleteWorkout,
     project, savePlan, clearPlan, swapPlans, addWeek, extendTo, setDraft, discardDraft, draftConflicts, applyDraft, undoApply,
   }
 })
