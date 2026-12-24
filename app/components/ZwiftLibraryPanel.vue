@@ -170,6 +170,13 @@ function toSegs(row: LibraryRow): TimelineSeg[] {
 const selectedId = ref<number | null>(null)
 const selected = computed(() => rows.value.find(r => r.id === selectedId.value) ?? null)
 
+const saveDate = ref(localDateIso())
+
+function onSaved() {
+  emit('close')
+  navigateTo('/')
+}
+
 const openHint = computed(() => {
   const r = selected.value
   if (!r) return ''
@@ -196,10 +203,17 @@ async function openInBuilder() {
   }
 }
 
+const root = ref<HTMLElement | null>(null)
+
 function onKey(e: KeyboardEvent) {
+  const target = e.target as HTMLElement | null
+  // Keys typed in the date picker or the replace confirmation belong to them.
+  const dialog = target?.closest?.('[role="dialog"]')
+  if (dialog && dialog !== root.value) return
   if (e.key === 'Escape') return emit('close')
-  const inField = (e.target as HTMLElement | null)?.tagName === 'INPUT'
-  if (inField) return
+  if (target?.tagName === 'INPUT') return
+  // Enter on a focused button presses it, rather than opening the workout.
+  if (e.key === 'Enter' && target?.tagName === 'BUTTON') return
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const list = sorted.value
     if (!list.length) return
@@ -221,6 +235,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div
+      ref="root"
       class="fixed inset-0 z-50"
       style="font-family: 'Hanken Grotesk', sans-serif;"
       role="dialog"
@@ -446,6 +461,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 </div>
               </div>
               <div class="flex-none p-5 pt-4">
+                <SaveToPlan
+                  v-model:date="saveDate"
+                  class="mb-2"
+                  stacked
+                  :name="selected.name"
+                  :zone="selected.zone"
+                  :tss="selected.tss"
+                  :duration-sec="selected.durationSec"
+                  @saved="onSaved"
+                />
                 <button
                   :disabled="!selected.editable || opening"
                   class="open-btn w-full"

@@ -14,8 +14,6 @@
  */
 
 import { useCoachStore } from '~/stores/coach'
-import { hasContent } from '~/stores/training'
-import type { PlanEntry, TrainingDaysResponse } from '#shared/types/training'
 import { useTrainingStore } from '~/stores/training'
 import { useZwiftLibraryStore, type LibraryPendingOpen } from '~/stores/zwiftLibrary'
 import type { ZwoBlock, ZwoMeta, ZwoZoneName } from '#shared/utils/zwo'
@@ -107,7 +105,7 @@ function weekSummaryDateLabel(dateStr: string) {
 }
 
 function isToday(dateStr: string) {
-  return dateStr === todayLocalDate()
+  return dateStr === localDateIso()
 }
 
 function weekSummaryDurationLabel(mins: number | null) {
@@ -123,15 +121,7 @@ function weekSummaryDurationLabel(mins: number | null) {
 
 const planNotes = ref('')
 
-// Today's date as YYYY-MM-DD (local time) — matches the format planned_workouts
-// and the training log use elsewhere (see todayStr in [[tab]].vue).
-function todayLocalDate() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-const saveDate = ref(todayLocalDate())
-const isSaving = ref(false)
+const saveDate = ref(localDateIso())
 const toast = useToast()
 
 // Consumed the same way as the `planName` query param above — this tab is
@@ -148,80 +138,6 @@ if (pendingWorkout) {
     nextId.value += 1
     return block
   })
-}
-
-// Plans can't go in the past, or on today once its ride is logged.
-function earliestPlanDate(todayRidden: boolean) {
-  const today = todayLocalDate()
-  return todayRidden ? addDaysIso(today, 1) : today
-}
-const minSaveDate = computed(() => earliestPlanDate(!!training.days.find(d => d.date === todayLocalDate())?.ride))
-watch(minSaveDate, (min) => {
-  if (saveDate.value < min) saveDate.value = min
-}, { immediate: true })
-
-/** Set while asking to overwrite: the chosen date and what's already saved on it. */
-const overwrite = ref<{ date: string, plan: PlanEntry } | null>(null)
-
-/** Saves straight to an empty day; a day with a plan or note asks first. */
-async function saveToPlannedWorkout() {
-  const date = saveDate.value
-  isSaving.value = true
-  try {
-    // Fetched fresh: the store may not cover this date, or be out of date.
-    const { days } = await $fetch<TrainingDaysResponse>('/api/training/days', { query: { from: date, to: date } })
-    const day = days.find(d => d.date === date)
-    // The picker already blocks these; this catches a ride logged, or midnight passing, since the page loaded.
-    if (date < earliestPlanDate(date === todayLocalDate() && !!day?.ride)) {
-      toast.add({ title: 'Pick a later date: that day is past or already ridden', color: 'error' })
-      isSaving.value = false
-      return
-    }
-    const plan = day?.plan
-    if (hasContent(plan)) {
-      overwrite.value = { date, plan }
-      isSaving.value = false
-      return
-    }
-  }
-  catch {
-    toast.add({ title: 'Could not save planned workout', color: 'error' })
-    isSaving.value = false
-    return
-  }
-  await writePlannedWorkout(date)
-}
-
-function confirmOverwrite() {
-  const { date } = overwrite.value!
-  overwrite.value = null
-  return writePlannedWorkout(date)
-}
-
-async function writePlannedWorkout(date: string) {
-  isSaving.value = true
-  try {
-    await $fetch('/api/planned-workouts', {
-      method: 'PUT',
-      body: {
-        date,
-        name: title.value || null,
-        // Omitted when "No type", so the day's existing type is kept.
-        type: zoneType.value ? planZoneFor(zoneType.value) : undefined,
-        tss: totalTSS.value,
-        durationMinutes: Math.round(totalDuration.value / 60),
-        // Omitted when empty, so an existing note on that day is kept.
-        notes: planNotes.value || undefined,
-      },
-    })
-    toast.add({ title: 'Saved to planned workout', color: 'success' })
-  }
-  catch {
-    toast.add({ title: 'Could not save planned workout', color: 'error' })
-  }
-  finally {
-    isSaving.value = false
-  }
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────
@@ -1478,49 +1394,17 @@ function download() {
           />
         </div>
 
-        <div class="flex items-end gap-2 flex-wrap">
-          <div class="flex-1 min-w-[110px]">
-            <label class="block mb-[7px]" style="font: 600 12px 'Hanken Grotesk'; color: #78716c; letter-spacing: .04em; text-transform: uppercase;">
-              Date
-            </label>
-            <DateField
-              v-model="saveDate"
-              :min="minSaveDate"
-              aria-label="Date"
-              class="w-full outline-none"
-              style="font: 600 14px 'Hanken Grotesk'; color: #1c1917; border: 1.5px solid #e7e5e4; border-radius: 10px; padding: 11px 12px; background: #fff;"
-            />
-          </div>
-
-          <button
-            :disabled="blocks.length === 0 || isSaving"
-            class="inline-flex items-center justify-center flex-1 min-w-[140px]"
-            :class="blocks.length === 0 || isSaving ? 'cursor-not-allowed' : 'cursor-pointer'"
-            style="font: 600 14px 'Hanken Grotesk'; color: #fff; background: #7c3aed; border: none; border-radius: 10px; padding: 11px 14px;"
-            :style="{ opacity: blocks.length === 0 || isSaving ? 0.5 : 1 }"
-            @click="saveToPlannedWorkout"
-          >
-            {{ isSaving ? 'Saving…' : 'Save to planned workout' }}
-          </button>
-        </div>
+        <SaveToPlan
+          v-model:date="saveDate"
+          :name="title"
+          :zone="zoneType"
+          :tss="totalTSS"
+          :duration-sec="totalDuration"
+          :notes="planNotes"
+          :disabled="blocks.length === 0"
+        />
       </div>
     </div>
-    <UModal
-      :open="!!overwrite"
-      title="Replace planned workout?"
-      :description="overwrite ? `${formatDayLong(overwrite.date)} already has ${overwrite.plan.name ? `“${overwrite.plan.name}”` : overwrite.plan.type || overwrite.plan.tss != null ? 'a planned session' : 'a note'}.` : ''"
-      @update:open="(open: boolean) => { if (!open) overwrite = null }"
-    >
-      <template #body>
-        <p v-if="overwrite?.plan.notes" class="text-sm text-stone-600">
-          {{ planNotes ? 'Its note will be replaced too.' : 'Its note will be kept.' }}
-        </p>
-        <div class="mt-3 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="overwrite = null">Cancel</UButton>
-          <UButton @click="confirmOverwrite">Replace</UButton>
-        </div>
-      </template>
-    </UModal>
     <ZwiftLibraryPanel
       v-if="libraryOpen"
       :ftp="ftp"
