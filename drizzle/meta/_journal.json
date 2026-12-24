@@ -162,6 +162,13 @@
       "when": 1797340258704,
       "tag": "0022_plain_shooting_star",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798069507509,
+      "tag": "0023_left_wraith",
+      "breakpoints": true
     }
   ]
 }

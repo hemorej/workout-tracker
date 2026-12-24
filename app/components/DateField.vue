@@ -9,7 +9,11 @@ import { parseDate, type DateValue } from '@internationalized/date'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ clearable?: boolean }>()
+const props = defineProps<{
+  clearable?: boolean
+  /** Earliest selectable day, `YYYY-MM-DD`. */
+  min?: string
+}>()
 const model = defineModel<string>({ required: true })
 
 const open = ref(false)
@@ -36,7 +40,7 @@ function clear() {
 
     <template #content>
       <div class="p-2">
-        <UCalendar :model-value="date" :week-starts-on="1" prevent-deselect @update:model-value="select" />
+        <UCalendar :model-value="date" :min-value="props.min ? parseDate(props.min) : undefined" :week-starts-on="1" prevent-deselect @update:model-value="select" />
         <button v-if="props.clearable && model" type="button" class="mt-1 text-[13px] font-semibold text-stone-500" @click="clear">
           Clear
         </button>

@@ -54,12 +54,11 @@ type localFile struct {
 }
 
 type syncResponse struct {
-	Upserted      int `json:"upserted"`
-	Unchanged     int `json:"unchanged"`
-	Restored      int `json:"restored"`
-	Deleted       int `json:"deleted"`
-	DraftsCleared int `json:"draftsCleared"`
-	Rejected      []struct {
+	Upserted  int `json:"upserted"`
+	Unchanged int `json:"unchanged"`
+	Restored  int `json:"restored"`
+	Deleted   int `json:"deleted"`
+	Rejected  []struct {
 		Path   string `json:"path"`
 		Reason string `json:"reason"`
 	} `json:"rejected"`
@@ -248,8 +247,8 @@ func (m *mirror) push(ctx context.Context, files []localFile, deletes []string) 
 				m.serverHashes[f.Path] = f.hash
 			}
 		}
-		daemon.Logf("synced %d file(s): %d updated, %d unchanged, %d restored, %d draft(s) cleared",
-			len(batch), res.Upserted, res.Unchanged, res.Restored, res.DraftsCleared)
+		daemon.Logf("synced %d file(s): %d updated, %d unchanged, %d restored",
+			len(batch), res.Upserted, res.Unchanged, res.Restored)
 	}
 	for start := 0; start < len(deletes); start += maxDeletes {
 		chunk := deletes[start:min(start+maxDeletes, len(deletes))]

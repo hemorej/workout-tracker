@@ -763,8 +763,7 @@ function stableStringify(value: unknown): string {
 
 /**
  * Formatting-independent string form of a workout's meaning (meta + blocks).
- * Hash it to answer "do these two files describe the same workout?" — used to
- * decide that a web draft has been saved back to disk.
+ * Compare two to answer "do these two files describe the same workout?"
  */
 export function zwoCanonicalString(workout: Pick<ZwoWorkout, 'meta' | 'blocks'>): string {
   return stableStringify({

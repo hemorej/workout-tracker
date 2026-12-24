@@ -43,7 +43,6 @@ export default defineEventHandler(async (event) => {
     unchanged: result.unchanged,
     restored: result.restored,
     deleted: result.deleted,
-    draftsCleared: result.draftsCleared,
     rejected: result.rejected.length,
   })
   for (const r of result.rejected) {

@@ -1,12 +1,7 @@
 /**
  * Shared shaping for the Workout builder's Zwift library (session-authed
- * endpoints under server/api/zwift/library and server/api/zwift/drafts).
- *
- * The mirror rows (`zwift_workouts`) are written only by the sync daemon; what
- * the web UI adds is `zwift_workout_drafts`. A draft is *stale* when the file
- * on disk changed after the draft was started (`baseHash` ≠ `contentHash`)
- * AND the two describe different workouts (`draftModelHash` ≠ `modelHash`) — if only the
- * bytes differ the model is the same and there is nothing to resolve.
+ * endpoints under server/api/zwift/library). The mirror rows (`zwift_workouts`)
+ * are written only by the sync daemon; the web UI only reads them.
  */
 
 import {
@@ -17,10 +12,8 @@ import {
   type ZwoMeta,
   type ZwoTimelineEvent,
 } from '../../shared/utils/zwo'
-import type { ZwiftWorkout, ZwiftWorkoutDraft } from '../db/schema'
-import { draftModelHash } from './zwiftSync'
 
-/** One version (disk or draft) of a workout, in the builder's absolute-time event model. */
+/** One version of a workout, in the builder's absolute-time event model. */
 export interface LibraryVersion {
   meta: ZwoMeta
   /** Blocks with `textEvents` stripped — they live in `events` as absolute times. */
@@ -31,7 +24,7 @@ export interface LibraryVersion {
   editable: boolean
 }
 
-/** Parses a stored/draft `.zwo` into the builder's model; null if it no longer parses. */
+/** Parses a stored `.zwo` into the builder's model; null if it no longer parses. */
 export function parseVersion(xml: string): LibraryVersion | null {
   const parsed = parseZwo(xml)
   if (!parsed.ok) return null
@@ -45,11 +38,6 @@ export function parseVersion(xml: string): LibraryVersion | null {
     tss: workout.tss,
     editable: workout.editable,
   }
-}
-
-/** True when a draft's base file changed on disk *and* describes a different workout than the draft. */
-export function isStaleDraft(workout: Pick<ZwiftWorkout, 'contentHash' | 'modelHash'>, draft: Pick<ZwiftWorkoutDraft, 'baseHash' | 'xml'> | null | undefined): boolean {
-  return !!draft && draft.baseHash !== workout.contentHash && draftModelHash(draft.xml) !== workout.modelHash
 }
 
 /**

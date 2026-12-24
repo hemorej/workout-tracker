@@ -19,20 +19,13 @@ interface LibraryRow {
   tss: number
   zone: string | null
   editable: boolean
-  hasDraft: boolean
-  stale: boolean
   updatedAt: string
   timeline: { segs: { d: number, a: number, b: number, t: 'f' | 's' }[], tot: number, ev: { at: number, text: string }[] }
 }
 
 interface OpenPayload {
-  id: number
   path: string
-  editable: boolean
-  contentHash: string
-  disk: LibraryVersion
-  draft: (LibraryVersion & { baseHash: string }) | null
-  stale: boolean
+  version: LibraryVersion
 }
 
 const props = defineProps<{ ftp: number }>()
@@ -181,8 +174,6 @@ const openHint = computed(() => {
   const r = selected.value
   if (!r) return ''
   if (!r.editable) return 'Uses features the builder can\'t edit.'
-  if (r.stale) return 'Draft and disk both changed. You choose in the builder.'
-  if (r.hasDraft) return 'Opens your saved draft.'
   return 'Opens the file from disk.'
 })
 
@@ -194,18 +185,7 @@ async function openInBuilder() {
   opening.value = true
   try {
     const data = await $fetch<OpenPayload>(`/api/zwift/library/${r.id}`)
-    const shown = data.draft ?? data.disk
-    store.setPendingOpen({
-      workoutId: data.id,
-      path: data.path,
-      baseHash: data.contentHash,
-      meta: shown.meta,
-      blocks: shown.blocks,
-      events: shown.events,
-      hasDraft: !!data.draft,
-      stale: data.stale,
-      disk: data.disk,
-    })
+    store.setPendingOpen({ path: data.path, ...data.version })
     emit('open')
   }
   catch {
@@ -419,15 +399,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                           border: `1px solid ${TONES[zoneChip(r.zone)!.tone]!.border}`,
                         }"
                       >{{ zoneChip(r.zone)!.label }}</span>
-                      <span v-if="r.hasDraft" class="inline-flex items-center whitespace-nowrap" style="gap: 3px; font: 600 12px 'Hanken Grotesk'; color: #7c3aed; background: #f5f3ff; border-radius: 6px; padding: 1px 6px;">
-                        <UIcon name="i-heroicons-pencil" style="width: 11px; height: 11px;" />
-                        edited
-                      </span>
                     </div>
-                    <p v-if="r.stale" class="flex items-center" style="gap: 4px; margin-top: 2px; font: 500 12px 'Hanken Grotesk'; color: #b45309;">
-                      <UIcon name="i-heroicons-exclamation-triangle" style="width: 13px; height: 13px;" />
-                      disk changed since your edit
-                    </p>
                   </div>
                   <div class="flex items-center justify-end gap-3">
                     <span class="tabular text-right min-w-14" style="font: 500 14px 'Hanken Grotesk'; color: #78716c;">{{ fmtDuration(r.durationSec) }}</span>

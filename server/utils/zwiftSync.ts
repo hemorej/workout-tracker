@@ -13,9 +13,9 @@ import { createHash } from 'node:crypto'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDB } from '../db'
-import { zwiftWorkouts, zwiftWorkoutDrafts } from '../db/schema'
+import { zwiftWorkouts } from '../db/schema'
 import { secretMatches } from './wahooWebhook'
-import { normalizeZwoPath, parseZwo, stripCadence, zoneFromTags, zwoCanonicalString, ZWO_LIMITS } from '../../shared/utils/zwo'
+import { normalizeZwoPath, parseZwo, zoneFromTags, ZWO_LIMITS } from '../../shared/utils/zwo'
 
 const log = getLogger('zwift')
 
@@ -95,8 +95,6 @@ export interface ZwiftSyncResult {
   restored: number
   /** Files soft-deleted by this batch. */
   deleted: number
-  /** Drafts removed because the saved file now equals them (modelHash match). */
-  draftsCleared: number
   /** Files skipped (invalid path/too large/unparseable); capped at 20 entries. */
   rejected: Array<{ path: string, reason: string }>
 }
@@ -104,25 +102,12 @@ export interface ZwiftSyncResult {
 const MAX_REPORTED_REJECTIONS = 20
 
 /**
- * `modelHash` of the file a draft would download as under the *current* cadence
- * flag, or null if it no longer parses. Derived from the stored xml (which keeps
- * cadence) so older drafts and flag changes still compare correctly.
- */
-export function draftModelHash(xml: string): string | null {
-  const parsed = parseZwo(xml)
-  if (!parsed.ok) return null
-  const writeCadence = String(useRuntimeConfig().public.zwoCadence) === 'true'
-  const { workout } = parsed
-  return sha256Hex(zwoCanonicalString(writeCadence ? workout : { ...workout, blocks: stripCadence(workout.blocks) }))
-}
-
-/**
  * Applies one validated batch for `userId` in a single transaction. Idempotent:
  * re-sending the same batch changes nothing.
  */
 export async function applyZwiftSyncBatch(userId: number, body: ZwiftSyncBody): Promise<ZwiftSyncResult> {
   const db = useDB()
-  const result: ZwiftSyncResult = { upserted: 0, unchanged: 0, restored: 0, deleted: 0, draftsCleared: 0, rejected: [] }
+  const result: ZwiftSyncResult = { upserted: 0, unchanged: 0, restored: 0, deleted: 0, rejected: [] }
   const reject = (path: string, reason: string) => {
     if (result.rejected.length < MAX_REPORTED_REJECTIONS) result.rejected.push({ path: path.slice(0, 255), reason })
   }
@@ -181,12 +166,10 @@ export async function applyZwiftSyncBatch(userId: number, body: ZwiftSyncBody): 
       const { workout } = parsed
 
       const mtime = file.mtime ? new Date(file.mtime) : null
-      const modelHash = sha256Hex(zwoCanonicalString(workout))
       const values = {
         name: workout.meta.name || path.split('/').pop()!.replace(/\.zwo$/i, ''),
         xml: file.xml,
         contentHash,
-        modelHash,
         durationSec: Math.round(workout.durationSec),
         tss: workout.tss,
         zone: zoneFromTags(workout.meta.tags),
@@ -197,20 +180,11 @@ export async function applyZwiftSyncBatch(userId: number, body: ZwiftSyncBody): 
         updatedAt: new Date(),
       }
 
-      const [row] = await tx
+      await tx
         .insert(zwiftWorkouts)
         .values({ userId, path, ...values })
         .onConflictDoUpdate({ target: [zwiftWorkouts.userId, zwiftWorkouts.path], set: values })
-        .returning({ id: zwiftWorkouts.id })
       result.upserted += 1
-
-      // The user saved a web edit back into the folder: the draft now equals disk.
-      const ownDraft = and(eq(zwiftWorkoutDrafts.userId, userId), eq(zwiftWorkoutDrafts.workoutId, row!.id))
-      const [draft] = await tx.select({ xml: zwiftWorkoutDrafts.xml }).from(zwiftWorkoutDrafts).where(ownDraft)
-      if (draft && draftModelHash(draft.xml) === modelHash) {
-        await tx.delete(zwiftWorkoutDrafts).where(ownDraft)
-        result.draftsCleared += 1
-      }
     }
   })
 

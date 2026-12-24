@@ -73,7 +73,7 @@ sprocket/
 │   │   ├── coach/              ← AI coach: generate, generate-plan, block-progression
 │   │   ├── strava/ · wahoo/ · fit/ ← Completed-workout picker sources; Wahoo webhook (public, secret-authed)
 │   │   ├── segments/           ← Tracked Strava segments (reconcile is public, secret-authed)
-│   │   └── zwift/              ← today's events; library + drafts (session); sync + manifest (public, token-authed)
+│   │   └── zwift/              ← today's events; library (session); sync + manifest (public, token-authed)
 │   ├── db/
 │   │   ├── index.ts            ← Drizzle client (singleton pool)
 │   │   └── schema.ts           ← Table definitions + inferred types
@@ -86,7 +86,7 @@ sprocket/
 │       ├── strava.ts / wahoo.ts ← Refresh-token exchange + activity/FIT fetching (single-user OAuth)
 │       ├── wahooWebhook.ts / webhookUser.ts ← Webhook types + constant-time secret compare; sole-user resolver
 │       ├── stravaSegments.ts / zwiftEvents.ts / zwiftEventsCache.ts ← Segment sync helpers; Zwift events scraping + cache
-│       ├── zwiftSync.ts / zwiftLibrary.ts ← Sync-daemon receiver logic; library/draft shaping
+│       ├── zwiftSync.ts / zwiftLibrary.ts ← Sync-daemon receiver logic; library shaping
 │       ├── trainingDays.ts     ← Per-day view model (plan + ride + metrics) for /api/training/*
 │       ├── ingestFitRide.ts / rideName.ts / zwiftActivity.ts ← Raw FIT → logged workout; ride titles; activity-upload auth
 │       ├── anthropic.ts        ← Anthropic client (streamed, retried, structured output) + coach schemas
@@ -308,9 +308,9 @@ Every ride's full power curve (all 14 durations), with the same columns and uniq
 
 Starred Strava segments (un-starring sets `starred = false`, never deletes) and their per-effort history, keyed on Strava ids so every write is an upsert. Shown in History → Segments. See CLAUDE.md → "Tracked segments".
 
-### `zwift_workouts` / `zwift_workout_drafts`
+### `zwift_workouts`
 
-Server-side mirror of the local Zwift `.zwo` folder (written only by the sync daemon; soft-deleted when a file disappears) and the web edits made to those workouts (one draft per workout, cleared when the edit is saved back into the folder). See CLAUDE.md → "Zwift workout library sync".
+Server-side mirror of the local Zwift `.zwo` folder (written only by the sync daemon; soft-deleted when a file disappears). See CLAUDE.md → "Zwift workout library sync".
 
 ### `wahoo_tokens`
 
@@ -398,9 +398,7 @@ All routes require a valid session cookie except `/api/auth/login`, `/api/auth/r
 | POST | `/api/segments/sync` | Manual "Sync segments" (session auth) |
 | POST | `/api/segments/reconcile` | Nightly reconcile — **public**, shared-secret auth (`NUXT_SEGMENTS_SYNC_TOKEN`) |
 | GET | `/api/zwift/today?date=YYYY-MM-DD` | Today's climb portals + upcoming races |
-| GET | `/api/zwift/library` · GET `/api/zwift/library/:id` | Mirrored Zwift workouts (list with thumbnails / one workout with draft state) |
-| PUT | `/api/zwift/drafts` | Save the builder's edit of a library workout as its draft |
-| DELETE | `/api/zwift/drafts/:workoutId` · POST `.../rebase` | Discard a draft / keep it on top of the changed disk file |
+| GET | `/api/zwift/library` · GET `/api/zwift/library/:id` | Mirrored Zwift workouts (list with thumbnails / one workout) |
 | POST | `/api/zwift/sync` · GET `/api/zwift/sync/manifest` | Sync daemon receiver + hash manifest — **public**, Bearer-token auth (`NUXT_ZWIFT_SYNC_TOKEN`) |
 | POST | `/api/zwift/activity` | Activity-upload daemon receiver (raw FIT body + `X-Ride-Date`) — **public**, Bearer-token auth (`NUXT_ZWIFT_ACTIVITY_TOKEN`) |
 
@@ -500,7 +498,7 @@ Installing does not restart a running agent; kickstart each one you rebuilt. Dep
 
 ### Workout library sync (`zwift-workout-mirror`)
 
-The folder is the source of truth. The daemon polls it every 2 s, does a full reconcile at startup and every 10 minutes (to catch anything missed), and refuses to send deletes if the local scan is empty or would remove over half the mirror. Edits made in the builder are saved as server-side drafts and reach the real file only when you download the `.zwo` and save it back into the folder. Details: CLAUDE.md → "Zwift workout library sync".
+The folder is the source of truth. The daemon polls it every 2 s, does a full reconcile at startup and every 10 minutes (to catch anything missed), and refuses to send deletes if the local scan is empty or would remove over half the mirror. Edits made in the builder are not stored; they reach the real file only when you download the `.zwo` and save it back into the folder. Details: CLAUDE.md → "Zwift workout library sync".
 
 ### Activity upload (`zwift-ride-uploader`)
 
@@ -788,7 +786,7 @@ This codebase is intentionally annotated to be a learning reference. A few patte
 
 **Live projections without a round-trip** (`app/stores/training.ts`) — The store recomputes projected CTL/TSB locally using the same EMA constants as the server, including Suggest-plan draft values that aren't saved yet.
 
-**Structured workout builder** (`WorkoutBuilderTab.vue`) — Composes warmup/cooldown ramps, steady-power blocks, on/off intervals, free rides and text cues on a zone-colored timeline, then exports a Zwift `.zwo` file (parsed/serialized by `shared/utils/zwo.ts`, which treats its input as untrusted). State is local to the component; the only things crossing in are the AI-coach hand-off (`coach` store) and library workouts (`zwiftLibrary` store), whose edits persist only as server-side drafts.
+**Structured workout builder** (`WorkoutBuilderTab.vue`) — Composes warmup/cooldown ramps, steady-power blocks, on/off intervals, free rides and text cues on a zone-colored timeline, then exports a Zwift `.zwo` file (parsed/serialized by `shared/utils/zwo.ts`, which treats its input as untrusted). State is local to the component; the only things crossing in are the AI-coach hand-off (`coach` store) and library workouts (`zwiftLibrary` store), whose edits leave only as a downloaded `.zwo`.
 
 **Secret-authed machine endpoints** — the Wahoo webhook, segments reconcile and Zwift sync routes sit outside session auth by design (`server/middleware/auth.ts` denies every /api route not listed in `shared/utils/authRules.ts`): each checks a constant-time shared-secret match as the very first thing it does.
 
