@@ -432,12 +432,12 @@ function applyAsShotFilter(imageData: ImageData, contrast = 1.05, saturation = 1
 
 // ── Render pipeline ──────────────────────────────────────────────────────
 //
-// Split in two so dragging stays smooth: buildBackground() does the
-// expensive part (draw the photo, apply pixel-level filters) onto an
-// offscreen canvas whenever the photo or the Photo effect changes.
-// renderOverlay() copies that cached background onto the visible canvas and
-// draws the scrim + graphic + type on top — cheap enough to run on every
-// pointermove.
+// Split in three so dragging stays smooth: getFilteredPhoto() does the
+// expensive part (pixel-level filters over the whole scaled photo) and caches
+// it until the photo, its size or the Photo effect changes. buildBackground()
+// crops that into the plate, and renderOverlay() copies the plate onto the
+// visible canvas and draws the graphic + type on top — both cheap enough to
+// run on every frame of a drag.
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean)
@@ -505,6 +505,37 @@ function computeLandscapeTitleLines(text: string): number {
   return wrapText(ctx, text, innerWidth * 0.6).slice(0, 2).length
 }
 
+let filteredPhoto: { img: HTMLImageElement, treated: boolean, canvas: HTMLCanvasElement } | null = null
+
+/** The whole photo scaled to `w`×`h` with the Photo effect applied; cached until an input changes. */
+function getFilteredPhoto(img: HTMLImageElement, w: number, h: number, plateW: number): HTMLCanvasElement | null {
+  const cached = filteredPhoto
+  if (cached && cached.img === img && cached.treated === treated.value && cached.canvas.width === w && cached.canvas.height === h) {
+    return cached.canvas
+  }
+
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.drawImage(img, 0, 0, w, h)
+
+  const imageData = ctx.getImageData(0, 0, w, h)
+  if (treated.value) {
+    // Blur, then the high-contrast B&W + grain pass so the grain reads crisp on top.
+    boxBlurImageData(imageData, Math.max(2, Math.round(plateW * 0.006)))
+    applyBwNoiseFilter(imageData)
+  }
+  else {
+    applyAsShotFilter(imageData)
+  }
+  ctx.putImageData(imageData, 0, 0)
+
+  filteredPhoto = { img, treated: treated.value, canvas }
+  return canvas
+}
+
 let bgCanvas: HTMLCanvasElement | null = null
 
 async function buildBackground() {
@@ -561,23 +592,10 @@ async function buildBackground() {
   if (px !== photoOffsetX.value) photoOffsetX.value = px
   if (py !== photoOffsetY.value) photoOffsetY.value = py
 
-  const dx = (plateW - drawW) / 2 - o + px
-  const dy = (plateH - drawH) / 2 - o + py
-  bctx.drawImage(img, dx, dy, drawW + o * 2, drawH + o * 2)
-
-  if (treated.value) {
-    // Blur, then the high-contrast B&W + grain pass so the grain reads crisp
-    // on top. Blur radius, contrast and grain size are unchanged.
-    const imageData = bctx.getImageData(0, 0, plateW, plateH)
-    boxBlurImageData(imageData, Math.max(2, Math.round(plateW * 0.006)))
-    applyBwNoiseFilter(imageData)
-    bctx.putImageData(imageData, 0, 0)
-  }
-  else {
-    const imageData = bctx.getImageData(0, 0, plateW, plateH)
-    applyAsShotFilter(imageData)
-    bctx.putImageData(imageData, 0, 0)
-  }
+  const photo = getFilteredPhoto(img, Math.round(drawW + o * 2), Math.round(drawH + o * 2), plateW)
+  if (!photo) return
+  // Whole pixels, so panning never resamples (and softens) the grain.
+  bctx.drawImage(photo, Math.round((plateW - drawW) / 2 - o + px), Math.round((plateH - drawH) / 2 - o + py))
 }
 
 async function renderOverlay() {
@@ -886,33 +904,35 @@ function drawTypeLandscape(
   ctx.restore()
 }
 
-watch([photoImage, treated, orientation], async () => {
-  await buildBackground()
-  nextTick(() => renderOverlay())
-})
+// At most one render per frame, however many edits or pointermoves land in it.
+let renderFrame = 0
+let backgroundStale = false
 
-// A title (or its activity-name fallback) edit can change how many lines
-// the landscape title wraps to, which resizes the photo plate — rebuild the
-// background rather than just re-rendering on top of it. No-op on the
-// portrait sheet, where title wrap never affects plate size.
-watch([title, activityData], async () => {
-  if (sheet.value === LANDSCAPE_SHEET && photoImage.value) await buildBackground()
-  nextTick(() => renderOverlay())
-})
+function scheduleRender(rebuildBackground: boolean) {
+  backgroundStale ||= rebuildBackground
+  if (renderFrame) return
+  renderFrame = requestAnimationFrame(async () => {
+    renderFrame = 0
+    const rebuild = backgroundStale
+    backgroundStale = false
+    if (rebuild) await buildBackground()
+    await renderOverlay()
+  })
+}
 
-// Panning the photo re-crops and re-filters the plate, so it needs a full
-// background rebuild too (unlike the route, which is drawn straight onto
-// the render canvas on every pointermove).
-watch([photoOffsetX, photoOffsetY], async () => {
-  await buildBackground()
-  nextTick(() => renderOverlay())
-})
+onBeforeUnmount(() => cancelAnimationFrame(renderFrame))
+
+// Everything that can change the photo plate. Panning only re-crops the
+// filtered photo.
+watch([photoImage, treated, orientation, photoOffsetX, photoOffsetY], () => scheduleRender(true))
+
+// A title (or its activity-name fallback) edit can change how many lines the
+// landscape title wraps to, which resizes the plate. The portrait plate never changes.
+watch([title, activityData], () => scheduleRender(sheet.value === LANDSCAPE_SHEET))
 
 watch(
   [lineColor, textColor, place, shownMetrics, routeOffsetX, routeOffsetY],
-  () => {
-    nextTick(() => renderOverlay())
-  },
+  () => scheduleRender(false),
 )
 
 // ── Drag-to-reposition ───────────────────────────────────────────────────
