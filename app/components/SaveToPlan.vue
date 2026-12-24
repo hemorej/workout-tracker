@@ -9,7 +9,7 @@ import type { PlanEntry, TrainingDaysResponse } from '#shared/types/training'
 
 const props = defineProps<{
   name: string
-  /** `zone:` tag value; null or unknown keeps the day's existing type. */
+  /** `zone:` tag value; null or unknown keeps the day's existing type, unless it's `rest`. */
   zone: string | null
   tss: number
   durationSec: number
@@ -51,7 +51,7 @@ async function save() {
     body: {
       date,
       name: props.name || null,
-      // Omitted when there's no zone, so the day's existing type is kept.
+      // Omitted when there's no zone, so the day's existing type is kept (except `rest`, cleared below).
       type: zone ? planZoneFor(zone) : undefined,
       tss: props.tss,
       durationMinutes: Math.round(props.durationSec / 60),
@@ -71,6 +71,8 @@ async function save() {
       return
     }
     const plan = day?.plan
+    // A kept `rest` type would hide the workout and leave it out of the week's totals.
+    if (!zone && plan?.type === 'rest') write.body.type = null
     if (hasContent(plan)) {
       overwrite.value = { ...write, plan }
       isSaving.value = false
