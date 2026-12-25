@@ -18,7 +18,7 @@
  */
 
 import { parseFitFile } from '../../utils/fit'
-import { getCurrentFtpWatts } from '../../utils/ftp'
+import { getCurrentFtpWatts, getFtpAsOf } from '../../utils/ftp'
 import { useDB } from '../../db'
 import { eq, and } from 'drizzle-orm'
 import { workouts } from '../../db/schema'
@@ -33,7 +33,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'No FIT file was uploaded.' })
   }
 
-  const ftpWatts = await getCurrentFtpWatts(user.id)
+  // The optional "date" form field is the ride's day: it picks the FTP to score
+  // against and the 8 weeks bests are compared with.
+  const datePart = parts?.find((p) => p.name === 'date')?.data?.toString()
+  const rideDate = datePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : null
+  const ftpWatts = rideDate ? await getFtpAsOf(user.id, rideDate) : await getCurrentFtpWatts(user.id)
 
   let metrics
   try {
@@ -56,16 +60,13 @@ export default defineEventHandler(async (event) => {
 
   const fields = metricsToWorkoutFields(metrics, ftpWatts)
 
-  // Optional "date" form field = the ride's day; bests are compared against
-  // the 8 weeks before it. Without it the raw bests are returned unfiltered.
-  const datePart = parts?.find((p) => p.name === 'date')?.data?.toString()
-  if (!datePart || !/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return fields
+  if (!rideDate) return fields
 
   const db = useDB()
   const [existing] = await db
     .select({ id: workouts.id })
     .from(workouts)
-    .where(and(eq(workouts.userId, user.id), eq(workouts.date, datePart)))
+    .where(and(eq(workouts.userId, user.id), eq(workouts.date, rideDate)))
     .limit(1)
-  return withNewBestEffortsOnly(db, user.id, datePart, fields, existing?.id)
+  return withNewBestEffortsOnly(db, user.id, rideDate, fields, existing?.id)
 })

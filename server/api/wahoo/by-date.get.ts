@@ -31,7 +31,7 @@ import { useDB } from '../../db'
 import { findRideByDate, fetchAndParseActivity } from '../../utils/wahoo'
 import { eq, and } from 'drizzle-orm'
 import { workouts } from '../../db/schema'
-import { getCurrentFtpWatts } from '../../utils/ftp'
+import { getFtpAsOf } from '../../utils/ftp'
 import { metricsToWorkoutFields, withNewBestEffortsOnly } from '../../utils/fitWorkout'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -45,7 +45,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const db = useDB()
-  const ftpWatts = await getCurrentFtpWatts(user.id)
+  const ftpWatts = await getFtpAsOf(user.id, date)
 
   let match
   try {
