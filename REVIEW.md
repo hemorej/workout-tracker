@@ -38,7 +38,7 @@ A behaviour change updates the affected docs (`README.md`, `infra/` docs, `REVIE
 - One workout and one planned workout per user per day.
 - `PATCH /api/workouts/:id` replaces the editable columns, so edit prefills echo them; omitted `fitData`/`laps` are kept. `PUT /api/planned-workouts` writes only the keys sent; the batch route replaces whole rows.
 - Strava activity and segment-effort ids are strings end to end. Use `id_str`, or `parseJsonExactIds` for segment efforts.
-- `ftp_watts` is a sparse marker: FTP on a date is the latest marker on or before it.
+- `ftp_watts` is a sparse marker: FTP on a date is the latest marker on or before it (the earliest one for older rides). FIT-derived TSS and zones use the ride date's FTP, not today's.
 - Logged TSS, power, duration and distance come from parsed FIT files, not Strava.
 - `power_curve` holds every ride's full curve; `power_bests` only PRs against the previous 56 days. Write both with `recordRidePowerBests` in the same transaction as the workout.
 - Unknown elevation or distance is null, never 0.
@@ -75,4 +75,5 @@ Each of these happened here. Check that a change doesn't bring one back.
 - Editing an earlier block left text cues at the wrong time in Zwift: check timing edits move cues with their blocks.
 - A non-cycling Wahoo workout could overwrite the day's ride: check each ingest path filters by sport before writing.
 - Evening Wahoo rides got the next day's date because Wahoo's `starts` is UTC: check external timestamps are converted to the local day, not sliced.
+- Re-parsing an old ride scored it against today's FTP: check anything computing TSS or time-in-zone from a FIT file uses `getFtpAsOf` with the ride's date, and sends that date.
 - Every page returned 500 although the build passed: keep CI's smoke test and check dependency upgrades render a page.

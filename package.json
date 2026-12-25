@@ -17,7 +17,7 @@
         "db:migrate": "drizzle-kit migrate",
         "start": "node .output/server/index.mjs",
         "reset-password": "pnpm dlx dotenv-cli -e .env -- node --experimental-strip-types scripts/reset-password.ts",
-        "test": "node --experimental-strip-types --test shared/utils/zwo.test.ts shared/utils/rideMatch.test.ts shared/utils/powerBestRules.test.ts shared/utils/exactIds.test.ts shared/utils/dates.test.ts shared/utils/elevation.test.ts shared/utils/authRules.test.ts shared/utils/wahooRide.test.ts app/utils/training.test.ts",
+        "test": "node --experimental-strip-types --test shared/utils/zwo.test.ts shared/utils/rideMatch.test.ts shared/utils/powerBestRules.test.ts shared/utils/exactIds.test.ts shared/utils/dates.test.ts shared/utils/elevation.test.ts shared/utils/authRules.test.ts shared/utils/wahooRide.test.ts shared/utils/ftpRules.test.ts app/utils/training.test.ts",
         "zwift-workout-mirror": "go -C daemons run ./cmd/zwift-workout-mirror",
         "zwift-ride-uploader": "go -C daemons run ./cmd/zwift-ride-uploader",
         "daemons:install": "GOBIN=\"$HOME/.local/bin\" go -C daemons install ./cmd/...",

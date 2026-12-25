@@ -4,18 +4,20 @@
  * HistoryTab's "FTP updated to X" markers), so the effective FTP on any given
  * day is the most recent marker on or before that day.
  *
- * - `getCurrentFtpWatts` — the latest marker overall (what a freshly recorded
- *   ride should use; also the AI coach's fixed-FTP input, see CLAUDE.md).
- * - `getFtpAsOf` — the marker in effect on a specific date, for parsing
- *   historical rides against the FTP that actually applied then.
+ * - `getCurrentFtpWatts` — the latest marker overall, for work about the
+ *   athlete today (the AI coach, the builder).
+ * - `getFtpAsOf` — the marker in effect on a date. Anything that computes TSS
+ *   or time-in-zone from a FIT file uses this with the ride's date, so a
+ *   re-parse of an old ride isn't scored against today's FTP.
  *
- * Both fall back to the earliest recorded marker for dates that predate it,
- * then to the fixed 230 if the athlete has never logged an FTP at all.
+ * A date before the first marker uses the earliest one; 230 if the athlete has
+ * never logged an FTP (see shared/utils/ftpRules.ts).
  */
 
-import { desc, asc, isNotNull, eq, and, lte } from 'drizzle-orm'
+import { desc, isNotNull, eq, and } from 'drizzle-orm'
 import { workouts } from '../db/schema'
 import { useDB } from '../db'
+import { ftpOnDate, type FtpMarker } from '../../shared/utils/ftpRules'
 
 /** Used when the athlete has never logged an FTP marker. */
 const FALLBACK_FTP = 230
@@ -34,28 +36,12 @@ export async function getCurrentFtpWatts(userId: number): Promise<number> {
   return mostRecentFtp?.ftpWatts ?? FALLBACK_FTP
 }
 
-/**
- * The FTP in effect on `date` ("YYYY-MM-DD"): the latest marker on or before
- * it, else the earliest marker overall, else 230.
- */
+/** The FTP in effect on `date` ("YYYY-MM-DD"); see `ftpOnDate`. */
 export async function getFtpAsOf(userId: number, date: string): Promise<number> {
-  const db = useDB()
-
-  const [onOrBefore] = await db
-    .select({ ftpWatts: workouts.ftpWatts })
-    .from(workouts)
-    .where(and(eq(workouts.userId, userId), isNotNull(workouts.ftpWatts), lte(workouts.date, date)))
-    .orderBy(desc(workouts.date))
-    .limit(1)
-  if (onOrBefore?.ftpWatts != null) return onOrBefore.ftpWatts
-
-  // Date predates the first marker — carry the earliest known value backward.
-  const [earliest] = await db
-    .select({ ftpWatts: workouts.ftpWatts })
+  const markers = await useDB()
+    .select({ date: workouts.date, ftpWatts: workouts.ftpWatts })
     .from(workouts)
     .where(and(eq(workouts.userId, userId), isNotNull(workouts.ftpWatts)))
-    .orderBy(asc(workouts.date))
-    .limit(1)
 
-  return earliest?.ftpWatts ?? FALLBACK_FTP
+  return ftpOnDate(markers as FtpMarker[], date) ?? FALLBACK_FTP
 }

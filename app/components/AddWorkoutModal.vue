@@ -133,6 +133,9 @@ function reset() {
   rideType.value = null
   powerBestRows.value = []
   powerCurve.value = null
+  uploadedFit = null
+  parseRun++
+  isUploadingFit.value = false
   optionalExpanded.value = false
   validationError.value = null
   fitData.value = null
@@ -169,17 +172,33 @@ const fitFileInput = ref<HTMLInputElement | null>(null)
 const isUploadingFit = ref(false)
 const uploadError = ref<string | null>(null)
 
-async function onFitFileSelected(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
+/** The file behind the current values, re-parsed if the date changes. */
+let uploadedFit: File | null = null
+let parseRun = 0
 
+function onFitFileSelected(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (file) return parseFit(file)
+}
+
+// TSS, time-in-zone and PRs all depend on the ride's date.
+watch(() => form.date, (date) => {
+  if (uploadedFit && /^\d{4}-\d{2}-\d{2}$/.test(date)) parseFit(uploadedFit)
+})
+
+async function parseFit(file: File) {
+  const run = ++parseRun
+  uploadedFit = file
   isUploadingFit.value = true
   uploadError.value = null
 
   try {
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('date', form.date)
     const parsed = await $fetch<ParsedFitUpload>('/api/fit/upload', { method: 'POST', body: formData })
+    // A newer file or date replaced this request.
+    if (run !== parseRun) return
 
     form.durationMinutes = Math.round(parsed.durationSeconds / 60)
     form.distanceKm = parsed.distanceMeters > 0 ? Math.round((parsed.distanceMeters / 1000) * 10) / 10 : null
@@ -199,17 +218,23 @@ async function onFitFileSelected(event: Event) {
     })
   }
   catch (err: unknown) {
+    if (run !== parseRun) return
+    uploadedFit = null
     uploadError.value = (err as { data?: { statusMessage?: string } })?.data?.statusMessage
       ?? "Couldn't parse that FIT file."
   }
   finally {
-    isUploadingFit.value = false
-    // Reset so picking the same file again still fires a change event.
-    if (fitFileInput.value) fitFileInput.value.value = ''
+    if (run === parseRun) {
+      isUploadingFit.value = false
+      // Reset so picking the same file again still fires a change event.
+      if (fitFileInput.value) fitFileInput.value.value = ''
+    }
   }
 }
 
 async function handleSubmit() {
+  // Values for the old date may still be in the form.
+  if (isUploadingFit.value) return
   if (!form.name.trim()) {
     validationError.value = 'Workout name is required.'
     return

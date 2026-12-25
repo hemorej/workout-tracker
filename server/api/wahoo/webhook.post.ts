@@ -12,7 +12,7 @@
  * ignored), it:
  *   1. downloads the FIT file and persists the raw bytes to
  *      `runtimeConfig.fitStorageDir` (survives deploys — see fitStorage.ts),
- *   2. parses it (server/utils/fit.ts) against the athlete's current FTP,
+ *   2. parses it (server/utils/fit.ts) against the FTP on the ride's date,
  *   3. hands off to `ingestFitRide` (server/utils/ingestFitRide.ts, shared
  *      with the Zwift activity upload): title from the same-day Strava
  *      activity (falling back to the planned-workout name, then the Wahoo
