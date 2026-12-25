@@ -13,6 +13,8 @@ minimumReleaseAge: 4320
 # patches you've manually verified): add the package name here.
 # Remove once the release is older than minimumReleaseAge.
 minimumReleaseAgeExclude:
+  - 'minimatch@11.0.23' # GHSA-69rp-mmxg-f33g; provenance-attested (GitHub Actions); remove after 2026-12-28
+  - '@isaacs/nonrecursive-glob-match@1.1.11' # GHSA-69rp-mmxg-f33g; provenance-attested (GitHub Actions); remove after 2026-12-28
   - 'seroval@1.8.10' # GHSA-973r-whhp-p5hg; provenance-attested (GitHub Actions); remove after 2026-12-24
 
 overrides:
@@ -20,9 +22,9 @@ overrides:
   seroval: '~1.8.10'
   # GHSA-9wvx-gmp5-6r74 / GHSA-w2h4-3wg9-55gj: nuxt pins srvx@1.0.8 exactly. Remove once nuxt pulls in >=1.0.9.
   srvx: '^1.0.9'
-  # GHSA-x3pc-7mcg-p4r2: fixed in 11.0.14. Remove once parents resolve >=11.0.14 on their own.
-  minimatch: '11.0.14'
-  readdir-glob>minimatch: '11.0.14'
+  # GHSA-x3pc-7mcg-p4r2: fixed in 11.0.14; GHSA-69rp-mmxg-f33g: fixed in 11.0.23. Remove once parents resolve >=11.0.23 on their own.
+  minimatch: '11.0.23'
+  readdir-glob>minimatch: '11.0.23'
   node-forge: '1.4.5'
   '@nuxt/schema': '^4.6.4'
   '@nuxt/devtools': '-'
