@@ -7,7 +7,7 @@
  * Callers authenticate, resolve the user, derive `rideDate` (the ride's LOCAL
  * calendar day) and persist the raw bytes first (so a failure here still
  * leaves the file on disk). This function then:
- *   1. parses it against the athlete's current FTP,
+ *   1. parses it against the FTP in effect on the ride's date,
  *   2. resolves the title (Strava → planned workout → fallback; rideName.ts),
  *   3. upserts the `workouts` row for (user, rideDate) — a new row, or a
  *      refresh of the FIT-derived fields keeping manual name/notes/rpe/ftp,
@@ -20,7 +20,7 @@ import { workouts } from '../db/schema'
 import { useDB } from '../db'
 import { invalidateMetrics } from './metricsCache'
 import { parseFitFile } from './fit'
-import { getCurrentFtpWatts } from './ftp'
+import { getFtpAsOf } from './ftp'
 import { metricsToWorkoutFields } from './fitWorkout'
 import { recordRidePowerBests } from './powerBests'
 import { resolveRideName, type RideNameSource } from './rideName'
@@ -56,7 +56,7 @@ export async function ingestFitRide(input: IngestFitRideInput): Promise<IngestFi
   const { userId, rideDate, buf, source, requestId } = input
   const db = useDB()
 
-  const ftpWatts = await getCurrentFtpWatts(userId)
+  const ftpWatts = await getFtpAsOf(userId, rideDate)
   let metrics: Awaited<ReturnType<typeof parseFitFile>>
   try {
     metrics = await parseFitFile(buf, ftpWatts)

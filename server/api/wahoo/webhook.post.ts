@@ -8,10 +8,11 @@
  * middleware in this repo and this handler deliberately never calls
  * `requireUserSession` (precedent: server/api/auth/login.post.ts).
  *
- * On a valid delivery for an outdoor ride with a FIT file, it:
+ * On a valid delivery for a bike ride with a FIT file (other sports are
+ * ignored), it:
  *   1. downloads the FIT file and persists the raw bytes to
  *      `runtimeConfig.fitStorageDir` (survives deploys — see fitStorage.ts),
- *   2. parses it (server/utils/fit.ts) against the athlete's current FTP,
+ *   2. parses it (server/utils/fit.ts) against the FTP on the ride's date,
  *   3. hands off to `ingestFitRide` (server/utils/ingestFitRide.ts, shared
  *      with the Zwift activity upload): title from the same-day Strava
  *      activity (falling back to the planned-workout name, then the Wahoo
@@ -27,7 +28,7 @@
 import { useDB } from '../../db'
 import { saveFitFile } from '../../utils/fitStorage'
 import { ingestFitRide } from '../../utils/ingestFitRide'
-import { rideTypeForWorkoutType } from '../../utils/wahoo'
+import { rideTypeForWorkoutType, wahooLocalDate } from '../../../shared/utils/wahooRide'
 import { resolveWebhookUserId } from '../../utils/webhookUser'
 import { secretMatches, type WahooWebhookBody } from '../../utils/wahooWebhook'
 
@@ -58,18 +59,21 @@ export default defineEventHandler(async (event) => {
   const summary = body?.workout_summary ?? null
   const workout = summary?.workout ?? null
   const fileUrl = summary?.file?.url ?? null
-  if (!workout?.id || !fileUrl || workout.plan_id != null) {
+  // Other sports must not overwrite the day's ride.
+  const rideType = workout ? rideTypeForWorkoutType(workout.workout_type_id) : undefined
+  if (!workout?.id || !fileUrl || workout.plan_id != null || !rideType) {
     log.info('wahoo.webhook_ignored', {
       requestId,
       workoutId: workout?.id ?? null,
       hasFile: !!fileUrl,
       planId: workout?.plan_id ?? null,
+      workoutTypeId: workout?.workout_type_id ?? null,
     })
     setResponseStatus(event, 202)
     return { ok: true, ignored: true }
   }
 
-  const rideDate = String(workout.starts).slice(0, 10)
+  const rideDate = wahooLocalDate(workout.starts, summary?.time_zone)
   log.info('wahoo.webhook_received', {
     requestId,
     workoutId: workout.id,
@@ -103,7 +107,7 @@ export default defineEventHandler(async (event) => {
       rideDate,
       buf,
       source: 'wahoo',
-      rideType: rideTypeForWorkoutType(workout.workout_type_id),
+      rideType,
       fallbackName: workout.name?.trim() || 'Outdoor ride',
       nameLookup: { attempts: 3, delayMs: 5_000 },
       requestId,
