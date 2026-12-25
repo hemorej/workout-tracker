@@ -15,7 +15,6 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - 'minimatch@11.0.23' # GHSA-69rp-mmxg-f33g; provenance-attested (GitHub Actions); remove after 2026-12-28
   - '@isaacs/nonrecursive-glob-match@1.1.11' # GHSA-69rp-mmxg-f33g; provenance-attested (GitHub Actions); remove after 2026-12-28
-  - 'seroval@1.8.10' # GHSA-973r-whhp-p5hg; provenance-attested (GitHub Actions); remove after 2026-12-24
 
 overrides:
   # GHSA-973r-whhp-p5hg: fixed in 1.8.10. Remove once nuxt pulls in >=1.8.10 on its own.
