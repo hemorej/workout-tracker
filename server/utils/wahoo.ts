@@ -28,6 +28,7 @@
 import { eq } from 'drizzle-orm'
 import { parseFitFile, type ParsedFitMetrics } from './fit'
 import { useDB } from '../db'
+import { rideTypeForWorkoutType, wahooLocalDate } from '../../shared/utils/wahooRide'
 import { wahooTokens } from '../db/schema'
 
 interface CachedToken {
@@ -124,51 +125,19 @@ export async function getWahooAccessToken(): Promise<string> {
 export interface WahooRideSummary {
   id: number
   name: string
-  /** Local start time, ISO-ish "YYYY-MM-DDTHH:mm:ssZ" */
+  /** The ride's local calendar day, "YYYY-MM-DD". */
   startDateLocal: string
   movingTimeSeconds: number
   distanceMeters: number
   rideType: 'trainer' | 'outdoor'
 }
 
-/**
- * Wahoo's full workout_type_id enum (undocumented on the API reference site
- * itself, but present in cloud-api.wahooligan.com's schema) has dozens of
- * ids across many sports, each tagged Indoor or Outdoor. These are just the
- * cycling ones, split by that tag — id 0 (BIKING, Outdoor) is also reused by
- * SYSTM-generated planned-but-not-yet-ridden entries, which is why plan_id
- * filtering in fetchRecentRides matters more than this type check alone.
- */
-const OUTDOOR_BIKING_WORKOUT_TYPE_IDS = new Set([
-  0, // BIKING
-  11, // BIKING_CYCLECROSS
-  13, // BIKING_MOUNTAIN
-  14, // BIKING_RECUMBENT
-  15, // BIKING_ROAD
-  16, // BIKING_TRACK
-  17, // BIKING_MOTOCYCLING
-  64, // EBIKING
-  70, // HANDCYCLING
-])
-const INDOOR_WORKOUT_TYPE_IDS = new Set([
-  12, // BIKING_INDOOR
-  49, // BIKING_INDOOR_CYCLING_CLASS
-  61, // BIKING_INDOOR_TRAINER
-  68, // BIKING_INDOOR_VIRTUAL (Zwift)
-])
-const BIKING_WORKOUT_TYPE_IDS = new Set([...OUTDOOR_BIKING_WORKOUT_TYPE_IDS, ...INDOOR_WORKOUT_TYPE_IDS])
-
-/** 'trainer' / 'outdoor' for a known cycling workout_type_id, undefined for anything unrecognised. */
-export function rideTypeForWorkoutType(workoutTypeId: number): 'trainer' | 'outdoor' | undefined {
-  if (INDOOR_WORKOUT_TYPE_IDS.has(workoutTypeId)) return 'trainer'
-  if (OUTDOOR_BIKING_WORKOUT_TYPE_IDS.has(workoutTypeId)) return 'outdoor'
-  return undefined
-}
-
 interface WahooWorkoutSummary {
   file?: { url: string } | null
   /** Meters, as a numeric string — Wahoo returns workout_summary metrics as strings, not numbers. */
   distance_accum?: string | null
+  /** IANA name. Not always present. */
+  time_zone?: string | null
 }
 
 interface WahooWorkout {
@@ -201,13 +170,13 @@ function toRideSummary(w: WahooWorkout): WahooRideSummary {
   return {
     id: w.id,
     name: w.name?.trim() || 'Wahoo ride',
-    startDateLocal: w.starts,
+    startDateLocal: wahooLocalDate(w.starts, w.workout_summary?.time_zone),
     movingTimeSeconds: Math.round(w.minutes * 60),
     // Wahoo's workout list doesn't carry distance directly — only
     // workout_summary does, which is only populated on the per-activity
     // fetch (fetchAndParseActivity), not the list endpoint used here.
     distanceMeters: w.workout_summary?.distance_accum ? Number(w.workout_summary.distance_accum) : 0,
-    rideType: INDOOR_WORKOUT_TYPE_IDS.has(w.workout_type_id) ? 'trainer' : 'outdoor',
+    rideType: rideTypeForWorkoutType(w.workout_type_id) ?? 'outdoor',
   }
 }
 
@@ -226,7 +195,7 @@ export async function fetchRecentRides(limit = 3): Promise<WahooRideSummary[]> {
   })
 
   return response.workouts
-    .filter((w) => BIKING_WORKOUT_TYPE_IDS.has(w.workout_type_id) && w.plan_id === null)
+    .filter((w) => rideTypeForWorkoutType(w.workout_type_id) !== undefined && w.plan_id === null)
     .slice(0, limit)
     .map(toRideSummary)
 }

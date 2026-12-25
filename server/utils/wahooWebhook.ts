@@ -31,6 +31,8 @@ export interface WahooWebhookWorkoutSummary {
   /** Meters, as a numeric string (Wahoo returns summary metrics as strings). */
   distance_accum?: string | null
   /** The workout this summary belongs to — nested here in webhook deliveries. */
+  /** IANA name. Not in Wahoo's webhook sample, so usually absent. */
+  time_zone?: string | null
   workout?: WahooWebhookWorkout | null
 }
 

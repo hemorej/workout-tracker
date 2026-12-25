@@ -73,4 +73,6 @@ Each of these happened here. Check that a change doesn't bring one back.
 - 64-bit segment-effort ids were rounded by `JSON.parse`: check large ids stay strings.
 - Unfinished Zwift files were uploaded and rejected: check the daemon waits for a completed ride.
 - Editing an earlier block left text cues at the wrong time in Zwift: check timing edits move cues with their blocks.
+- A non-cycling Wahoo workout could overwrite the day's ride: check each ingest path filters by sport before writing.
+- Evening Wahoo rides got the next day's date because Wahoo's `starts` is UTC: check external timestamps are converted to the local day, not sliced.
 - Every page returned 500 although the build passed: keep CI's smoke test and check dependency upgrades render a page.
