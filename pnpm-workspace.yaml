@@ -15,11 +15,11 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - 'minimatch@11.0.25' # GHSA-p9q2-3w37-w9wr; provenance-attested (GitHub Actions); remove after 2026-12-28
   - '@isaacs/nonrecursive-glob-match@1.1.13' # required by minimatch@11.0.25; provenance-attested (GitHub Actions); remove after 2026-12-28
-  - 'seroval@1.9.9' # GHSA-vm57-h55q-qjh2; provenance-attested (GitHub Actions); remove after 2026-12-28
+  - 'seroval@1.9.10' # GHSA-gx6q-h84r-h86q; provenance-attested (GitHub Actions); remove after 2026-12-29
 
 overrides:
-  # GHSA-vm57-h55q-qjh2: fixed in 1.9.8; 1.9.9 also fixes GHSA-4q58-pm38-gj66. Remove once nuxt pulls in >=1.9.9 on its own.
-  seroval: '~1.9.9'
+  # GHSA-gx6q-h84r-h86q: fixed in 1.9.10, which also covers earlier seroval advisories. Remove once nuxt pulls in >=1.9.10 on its own.
+  seroval: '~1.9.10'
   # GHSA-9wvx-gmp5-6r74 / GHSA-w2h4-3wg9-55gj: nuxt pins srvx@1.0.8 exactly. Remove once nuxt pulls in >=1.0.9.
   srvx: '^1.0.9'
   # GHSA-x3pc-7mcg-p4r2: fixed in 11.0.14; GHSA-69rp-mmxg-f33g: fixed in 11.0.23; GHSA-p9q2-3w37-w9wr: fixed in 11.0.25. Remove once parents resolve >=11.0.25 on their own.
