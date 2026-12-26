@@ -33,7 +33,8 @@ import { z } from 'zod'
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 const ANTHROPIC_VERSION = '2023-06-01'
 const MODEL = 'claude-sonnet-5-6'
-const MAX_TOKENS = 15000
+const MAX_TOKENS = 8000
+const PLAN_MAX_TOKENS = 15000
 
 /**
  * Bounds time-to-first-token only. A slow *structured* response was tripping
@@ -430,7 +431,7 @@ export async function generateCoachPlan(
 
   const body = JSON.stringify({
     model: MODEL,
-    max_tokens: 8000,
+    max_tokens: PLAN_MAX_TOKENS,
     stream: true,
     system: systemBlocks,
     messages: [{ role: 'user', content: userText }],
