@@ -338,7 +338,7 @@ const fmtDay = (date: string) =>
     <!-- Config popover (bottom sheet below sm) -->
     <div
       v-if="phase === 'config'"
-      class="fixed inset-x-0 bottom-0 z-40 max-h-[85vh] overflow-y-auto rounded-t-2xl border border-stone-200 bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:bottom-auto sm:top-full sm:mt-2 sm:w-[360px] sm:rounded-xl"
+      class="fixed inset-x-0 bottom-0 z-40 max-h-[85vh] overflow-x-hidden overflow-y-auto whitespace-normal break-words rounded-t-2xl border border-stone-200 bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:bottom-auto sm:top-full sm:mt-2 sm:w-[360px] sm:rounded-xl"
       role="dialog"
       aria-label="Suggest plan"
     >
