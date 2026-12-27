@@ -5,6 +5,7 @@
  * button → the form chart), and the page-level shortcuts in the `actions` slot
  * plus today's Zwift events. Stacks into a compact 3-column card below `sm`.
  */
+import { useTrainingStore } from '~/stores/training'
 import type { TrainingSummary } from '#shared/types/training'
 
 const props = defineProps<{
@@ -14,9 +15,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{ openHistory: [], openEvents: [] }>()
 
-const now = new Date()
-const weekday = now.toLocaleDateString('en-US', { weekday: 'short' })
-const dateRest = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const training = useTrainingStore()
+const now = computed(() => new Date(`${training.today}T00:00:00Z`))
+const weekday = computed(() => now.value.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }))
+const dateRest = computed(() => now.value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))
 
 const ctl = computed(() => props.summary.today.ctl)
 const tsb = computed(() => props.summary.today.tsb)

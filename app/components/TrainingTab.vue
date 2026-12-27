@@ -40,6 +40,21 @@ onMounted(() => {
 // Writes (ride saved, plan edited…) change what a search would return.
 watch(() => training.revision, () => searching.value && search.runSoon())
 
+// ── Day rollover ─────────────────────────────────────────────────────────────
+
+// Polled rather than timed to midnight: a single long timeout drifts when the computer sleeps.
+const ROLLOVER_CHECK_MS = 60_000
+onMounted(() => {
+  const check = () => { if (document.visibilityState === 'visible') training.rollOver() }
+  check()
+  const timer = setInterval(check, ROLLOVER_CHECK_MS)
+  document.addEventListener('visibilitychange', check)
+  onBeforeUnmount(() => {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', check)
+  })
+})
+
 // ── Days shown ───────────────────────────────────────────────────────────────
 
 const sourceDays = computed(() => (searching.value ? (search.results?.days ?? []) : training.days))

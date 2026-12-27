@@ -77,7 +77,9 @@ export const useTrainingStore = defineStore('training', () => {
   /** Day count before the preview appended weeks, so Discard can trim back. */
   const previewBaseLength = ref<number | null>(null)
 
-  const currentMonday = computed(() => mondayOf(days.value.find(d => d.isToday)?.date ?? localDateIso()))
+  /** The day the loaded list treats as today. */
+  const today = computed(() => days.value.find(d => d.isToday)?.date ?? localDateIso())
+  const currentMonday = computed(() => mondayOf(today.value))
   const currentWeek = computed(() => {
     const sunday = addDaysIso(currentMonday.value, 6)
     return days.value.filter(d => d.date >= currentMonday.value && d.date <= sunday)
@@ -164,6 +166,27 @@ export const useTrainingStore = defineStore('training', () => {
     const idx = Math.max(0, days.value.findIndex(d => d.date === from))
     days.value = [...days.value.slice(0, idx), ...fetched]
     revision.value++
+  }
+
+  let rollingOver = false
+
+  /**
+   * Re-fetches once the local date has moved past the loaded "today" (a tab left
+   * open over midnight). A failed fetch is retried on the next call.
+   */
+  async function rollOver() {
+    const loaded = days.value.find(d => d.isToday)?.date
+    const now = localDateIso()
+    if (rollingOver || !loaded || loaded >= now) return
+    rollingOver = true
+    try {
+      extendTo(addDaysIso(mondayOf(now), 20)) // keeps two weeks ahead, like the initial window
+      await refreshFrom(loaded)
+    }
+    catch { /* stays on the old day until the next check */ }
+    finally {
+      rollingOver = false
+    }
   }
 
   // ── Rides ──────────────────────────────────────────────────────────────────
@@ -348,8 +371,8 @@ export const useTrainingStore = defineStore('training', () => {
 
   return {
     days, summary, hasOlder, isLoading, isLoadingOlder, error, revision, draft, suggestPhase, suggestWeeks,
-    currentMonday, currentWeek,
-    fetchInitial, loadOlder, loadBackTo, refreshFrom, addWorkout, updateWorkout, deleteWorkout,
+    today, currentMonday, currentWeek,
+    fetchInitial, loadOlder, loadBackTo, refreshFrom, rollOver, addWorkout, updateWorkout, deleteWorkout,
     project, savePlan, clearPlan, swapPlans, addWeek, extendTo, setDraft, discardDraft, draftConflicts, applyDraft, undoApply,
   }
 })

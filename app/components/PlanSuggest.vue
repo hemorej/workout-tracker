@@ -17,7 +17,7 @@ function short(date: string) {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-const today = computed(() => localDateIso())
+const today = computed(() => training.today)
 const gridMonday = computed(() => training.currentMonday)
 const gridEnd = computed(() => training.days.at(-1)?.date ?? today.value)
 
