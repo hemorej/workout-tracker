@@ -133,7 +133,6 @@ const ariaLabel = computed(() => dayAriaLabel(props.day, formatDayLong(props.day
         :class="state === 'rest' ? (day.plan ? 'italic text-stone-300' : 'text-stone-400') : 'font-bold text-white'"
       >{{ todayName }}</span>
       <span v-if="state === 'ridden'" class="block absolute bottom-[22px] left-0 top-[22px] w-[3px] rounded-r bg-orange-500" />
-      <span v-if="state === 'ridden' && day.ride?.rpe != null" class="block text-[11px] text-stone-400">RPE {{ day.ride.rpe }}</span>
       <!-- Text link: a span, not a nested <button>/<a> (the cell root is a <button>); click.stop keeps it from pinning the hover card -->
       <span
         v-if="state === 'planned'"
