@@ -616,7 +616,10 @@ async function openRequestedRide() {
     const day = days.find(d => d.ride?.id === request.id)
     if (day) onEditWorkout(day)
   }
-  catch { /* retried on the next tick */ }
+  catch {
+    // Give up rather than retry every tick; the ride can still be edited by hand.
+    if (editRequest.value === request) editRequest.value = null
+  }
   finally {
     loadingRequestedRide = false
   }
