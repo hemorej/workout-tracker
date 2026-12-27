@@ -596,11 +596,13 @@ const EDIT_REQUEST_CHECK_MS = 500
 let editRequestTimer: ReturnType<typeof setInterval> | undefined
 let loadingRequestedRide = false
 
-const isDialogOpen = () => document.querySelector('[role="dialog"]') !== null
+// An in-flight refresh or delete counts too: both change a ride with no dialog open.
+const isPageBusy = () => document.querySelector('[role="dialog"]') !== null
+  || refreshingWorkoutId.value !== null || deletesInFlight > 0
 
 async function openRequestedRide() {
   const request = editRequest.value
-  if (!request || loadingRequestedRide || isDialogOpen()) return
+  if (!request || loadingRequestedRide || isPageBusy()) return
   loadingRequestedRide = true
   try {
     // Fetched here because the store has no days on the Builder and History tabs.
@@ -608,8 +610,8 @@ async function openRequestedRide() {
     const { days } = await $fetch<TrainingDaysResponse>('/api/training/days', {
       query: { from: monday, to: addDaysIso(monday, 6) },
     })
-    // Keep the request if a dialog opened, or the page was left, during the fetch.
-    if (!editRequestTimer || isDialogOpen() || editRequest.value !== request) return
+    // Keep the request if the page got busy, or the page was left, during the fetch.
+    if (!editRequestTimer || isPageBusy() || editRequest.value !== request) return
     editRequest.value = null
     const day = days.find(d => d.ride?.id === request.id)
     if (day) onEditWorkout(day)
@@ -646,13 +648,19 @@ function onWorkoutSaved() {
   closeAddWorkout()
 }
 
+let deletesInFlight = 0
+
 async function onDeleteWorkout(id: number) {
+  deletesInFlight++
   try {
     await training.deleteWorkout(id)
     toast.add({ title: 'Workout deleted', color: 'success' })
   }
   catch {
     toast.add({ title: 'Could not delete workout', color: 'error' })
+  }
+  finally {
+    deletesInFlight--
   }
 }
 
