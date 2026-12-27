@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
  * Confetti + encouraging message when an auto-uploaded ride has landed since
- * the user last looked. On mount and whenever the tab becomes visible again we
- * claim pending rides from the server (atomic, so it plays once). Confetti is
+ * the user last looked. On mount, whenever the tab becomes visible again and
+ * every minute while it stays visible, we claim pending rides from the server
+ * (atomic, so it plays once) and ask the page to open the latest one's edit
+ * form, for notes and RPE. Confetti is
  * pure CSS: pieces are generated client-side only (after the claim), so there
  * is no SSR/hydration mismatch. The training days are then refreshed so the
  * new ride's card shows without a reload. Saving a new workout from a manually
@@ -19,12 +21,15 @@ const PALETTE = [
   '#facc15', '#38bdf8', '#34d399', '#f472b6', '#a78bfa',
 ]
 const DISPLAY_MS = 6500
+const CHECK_MS = 60_000
 
 const training = useTrainingStore()
 const message = ref('')
 const pieces = ref<Piece[]>([])
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let busy = false
+let checkTimer: ReturnType<typeof setInterval> | undefined
+const editRequest = useRideEditRequest()
 
 function celebrate(tss: number) {
   const rand = (min: number, max: number) => min + Math.random() * (max - min)
@@ -61,6 +66,8 @@ async function check() {
     if (workouts.length) {
       // Several rides landed while away: celebrate the biggest effort.
       celebrate(Math.max(...workouts.map(w => w.tss)))
+      const latest = [...workouts].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id).at(-1)!
+      editRequest.value = { id: latest.id, date: latest.date }
       // The loaded days predate the upload: re-fetch from the earliest new ride.
       await training.refreshFrom(workouts.map(w => w.date).sort()[0]!)
     }
@@ -82,11 +89,13 @@ function onVisible() {
 
 onMounted(() => {
   check()
+  checkTimer = setInterval(check, CHECK_MS)
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisible)
   clearTimeout(hideTimer)
+  clearInterval(checkTimer)
 })
 </script>
 
