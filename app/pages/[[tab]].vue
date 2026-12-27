@@ -23,7 +23,7 @@
 
 import { useAuthStore } from '~/stores/auth'
 import { useTrainingStore } from '~/stores/training'
-import type { TrainingDay, WorkoutDetail, WorkoutFitData, WorkoutLap } from '#shared/types/training'
+import type { TrainingDay, TrainingDaysResponse, WorkoutDetail, WorkoutFitData, WorkoutLap } from '#shared/types/training'
 import { useCoachStore, type CoachWorkout } from '~/stores/coach'
 import type { WorkoutPrefill } from '~/components/AddWorkoutModal.vue'
 
@@ -587,6 +587,44 @@ function onEditWorkout(day: TrainingDay) {
 function onReuploadFit(day: TrainingDay) {
   return onRefreshRideData(day, { forceUpload: true })
 }
+
+// ── Auto-synced ride → edit form ─────────────────────────────────────────────
+// WorkoutCelebration asks for it once per ride. It waits for any open dialog to
+// close, so it never replaces a form that's being filled in.
+const editRequest = useRideEditRequest()
+const EDIT_REQUEST_CHECK_MS = 500
+let editRequestTimer: ReturnType<typeof setInterval> | undefined
+let loadingRequestedRide = false
+
+const isDialogOpen = () => document.querySelector('[role="dialog"]') !== null
+
+async function openRequestedRide() {
+  const request = editRequest.value
+  if (!request || loadingRequestedRide || isDialogOpen()) return
+  loadingRequestedRide = true
+  try {
+    // Fetched here because the store has no days on the Builder and History tabs.
+    const monday = mondayOf(request.date)
+    const { days } = await $fetch<TrainingDaysResponse>('/api/training/days', {
+      query: { from: monday, to: addDaysIso(monday, 6) },
+    })
+    // Keep the request if a dialog opened, or the page was left, during the fetch.
+    if (!editRequestTimer || isDialogOpen() || editRequest.value !== request) return
+    editRequest.value = null
+    const day = days.find(d => d.ride?.id === request.id)
+    if (day) onEditWorkout(day)
+  }
+  catch { /* retried on the next tick */ }
+  finally {
+    loadingRequestedRide = false
+  }
+}
+
+onMounted(() => { editRequestTimer = setInterval(openRequestedRide, EDIT_REQUEST_CHECK_MS) })
+onUnmounted(() => {
+  clearInterval(editRequestTimer)
+  editRequestTimer = undefined
+})
 
 // ── Lifecycle ────────────────────────────────────────────────────────────
 
