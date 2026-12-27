@@ -5,11 +5,11 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  seroval: ~1.9.10
+  seroval: ~1.9.11
   srvx: ^1.0.9
   minimatch: 11.0.25
   readdir-glob>minimatch: 11.0.25
-  node-forge: 1.4.6
+  node-forge: 1.5.0
   '@nuxt/schema': ^4.6.4
   '@nuxt/devtools': '-'
   esbuild: '>=0.28.1'
@@ -3070,8 +3070,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.6:
-    resolution: {integrity: sha512-TfSckJ2cQVc0278DYavJwgd0CZPs7RJQa+2C4djhAgfkw7WFUnSN6XxappCOylq55VBJKKI+7sHM5IdolkXjDg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -3517,8 +3517,8 @@ packages:
     resolution: {integrity: sha512-FqlEuoTq/zRmA4Lg6aOqyH3lCHbUtCB0bmHCeFniX2GBdDqMJM3FwdvEhlE5Pim1dlt2FfBdVPmUNNiGhhKqpw==}
     engines: {node: '>=20.0.0'}
 
-  seroval@1.9.10:
-    resolution: {integrity: sha512-eyYig7R5TMxZ8d5Pw21kng130is/oZngSc83Rq4I4FILYS+LmHZG/aEQQ8wRdJuPvi3r7HfmOm8DxFFg8Ac4RQ==}
+  seroval@1.9.11:
+    resolution: {integrity: sha512-SbDssz7shNyIpdgiXXoiJnnYhM20KZwtpcTmBHi0HeKfya/tZp7W37vKWZR8r6s+C9Poz8bf4jSkRFAuFZLMyQ==}
     engines: {node: '>=20'}
 
   serve-placeholder@2.0.2:
@@ -5283,7 +5283,7 @@ snapshots:
       pkg-types: 2.4.0
       postcss: 8.5.34
       rolldown-string: 0.3.1(rolldown@1.3.4)
-      seroval: 1.9.10
+      seroval: 1.9.11
       std-env: 4.3.0
       tinyglobby: 0.2.17
       ufo: 1.6.4
@@ -7182,7 +7182,7 @@ snapshots:
       h3: 1.15.11
       http-shutdown: 1.2.2
       jiti: 2.7.0
-      node-forge: 1.4.6
+      node-forge: 1.5.0
       pathe: 2.0.3
       std-env: 4.3.0
       tinyclip: 0.1.15
@@ -7453,7 +7453,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.6: {}
+  node-forge@1.5.0: {}
 
   node-gyp-build@4.8.4: {}
 
@@ -8107,7 +8107,7 @@ snapshots:
 
   serialize-javascript@7.1.4: {}
 
-  seroval@1.9.10: {}
+  seroval@1.9.11: {}
 
   serve-placeholder@2.0.2:
     dependencies:
