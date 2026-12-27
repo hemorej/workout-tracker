@@ -16,6 +16,7 @@ minimumReleaseAgeExclude:
   - 'minimatch@11.0.25' # GHSA-p9q2-3w37-w9wr; provenance-attested (GitHub Actions); remove after 2026-12-28
   - '@isaacs/nonrecursive-glob-match@1.1.13' # required by minimatch@11.0.25; provenance-attested (GitHub Actions); remove after 2026-12-28
   - 'seroval@1.9.10' # GHSA-gx6q-h84r-h86q; provenance-attested (GitHub Actions); remove after 2026-12-29
+  - 'node-forge@1.4.6' # 8 forge GHSAs (GHSA-wh4r-fjr5-fj52 etc.); no provenance, lib matches git tag v1.4.6; remove after 2026-12-30
 
 overrides:
   # GHSA-gx6q-h84r-h86q: fixed in 1.9.10, which also covers earlier seroval advisories. Remove once nuxt pulls in >=1.9.10 on its own.
@@ -25,7 +26,7 @@ overrides:
   # GHSA-x3pc-7mcg-p4r2: fixed in 11.0.14; GHSA-69rp-mmxg-f33g: fixed in 11.0.23; GHSA-p9q2-3w37-w9wr: fixed in 11.0.25. Remove once parents resolve >=11.0.25 on their own.
   minimatch: '11.0.25'
   readdir-glob>minimatch: '11.0.25'
-  node-forge: '1.4.5'
+  node-forge: '1.4.6'
   '@nuxt/schema': '^4.6.4'
   '@nuxt/devtools': '-'
   esbuild: '>=0.28.1'
