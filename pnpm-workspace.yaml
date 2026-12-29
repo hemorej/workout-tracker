@@ -13,8 +13,6 @@ minimumReleaseAge: 4320
 # patches you've manually verified): add the package name here.
 # Remove once the release is older than minimumReleaseAge.
 minimumReleaseAgeExclude:
-  - 'minimatch@11.0.25' # GHSA-p9q2-3w37-w9wr; provenance-attested (GitHub Actions); remove after 2026-12-28
-  - '@isaacs/nonrecursive-glob-match@1.1.13' # required by minimatch@11.0.25; provenance-attested (GitHub Actions); remove after 2026-12-28
   - 'seroval@1.9.12' # GHSA-q288-vvxp-fvww, GHSA-qw9h-hfjr-8p69; provenance-attested (GitHub Actions); remove after 2027-01-01
   - 'node-forge@1.6.0' # GHSA-77vm-jqgc-x9wh, GHSA-pfg3-2pqj-6j84, GHSA-v3vf-h8hh-9hjq; no provenance, lib matches git tag v1.6.0; remove after 2027-01-01
 
