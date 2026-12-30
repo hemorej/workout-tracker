@@ -14,7 +14,7 @@ minimumReleaseAge: 4320
 # Remove once the release is older than minimumReleaseAge.
 minimumReleaseAgeExclude:
   - 'seroval@1.9.12' # GHSA-q288-vvxp-fvww, GHSA-qw9h-hfjr-8p69; provenance-attested (GitHub Actions); remove after 2027-01-01
-  - 'node-forge@1.6.0' # GHSA-77vm-jqgc-x9wh, GHSA-pfg3-2pqj-6j84, GHSA-v3vf-h8hh-9hjq; no provenance, lib matches git tag v1.6.0; remove after 2027-01-01
+  - 'node-forge@1.7.0' # GHSA-v6p7-jm4p-3j8h, GHSA-5gg3-2xj6-mvj6, GHSA-48r5-wwq4-2qgr, GHSA-wvxr-g9gj-rrpp, GHSA-j6v4-636h-2898; no provenance, lib matches git tag v1.7.0; remove after 2027-01-03
 
 overrides:
   # GHSA-q288-vvxp-fvww / GHSA-qw9h-hfjr-8p69: fixed in 1.9.12, which also covers earlier seroval advisories. Remove once nuxt pulls in >=1.9.12 on its own.
@@ -24,7 +24,7 @@ overrides:
   # GHSA-x3pc-7mcg-p4r2: fixed in 11.0.14; GHSA-69rp-mmxg-f33g: fixed in 11.0.23; GHSA-p9q2-3w37-w9wr: fixed in 11.0.25. Remove once parents resolve >=11.0.25 on their own.
   minimatch: '11.0.25'
   readdir-glob>minimatch: '11.0.25'
-  node-forge: '1.6.0'
+  node-forge: '1.7.0'
   '@nuxt/schema': '^4.6.4'
   '@nuxt/devtools': '-'
   esbuild: '>=0.28.1'
