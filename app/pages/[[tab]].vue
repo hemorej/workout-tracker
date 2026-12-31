@@ -258,6 +258,7 @@ function closeAddWorkout() {
   showAddWorkout.value = false
   editingWorkoutId.value = null
   editModalMode.value = 'refresh'
+  playPendingCelebration()
 }
 
 // ── "Mark as completed" — Strava activity picker ─────────────────────────
@@ -596,8 +597,20 @@ const EDIT_REQUEST_CHECK_MS = 500
 let editRequestTimer: ReturnType<typeof setInterval> | undefined
 let loadingRequestedRide = false
 
+// The celebration is held back while the ride's form is open, then plays however
+// the form is left.
+const celebrationTss = useCelebrationTss()
+let pendingCelebrationTss: number | null = null
+
+function playPendingCelebration() {
+  if (pendingCelebrationTss === null) return
+  celebrationTss.value = pendingCelebrationTss
+  pendingCelebrationTss = null
+}
+
 // An in-flight refresh or delete counts too: both change a ride with no dialog open.
-const isPageBusy = () => document.querySelector('[role="dialog"]') !== null
+// So does a celebration still on screen, which the form would cover.
+const isPageBusy = () => document.querySelector('[role="dialog"], .celebration') !== null
   || refreshingWorkoutId.value !== null || deletesInFlight > 0
 
 async function openRequestedRide() {
@@ -614,11 +627,20 @@ async function openRequestedRide() {
     if (!editRequestTimer || isPageBusy() || editRequest.value !== request) return
     editRequest.value = null
     const day = days.find(d => d.ride?.id === request.id)
-    if (day) onEditWorkout(day)
+    if (day) {
+      pendingCelebrationTss = request.tss
+      onEditWorkout(day)
+    }
+    else {
+      celebrationTss.value = request.tss
+    }
   }
   catch {
     // Give up rather than retry every tick; the ride can still be edited by hand.
-    if (editRequest.value === request) editRequest.value = null
+    if (editRequest.value === request) {
+      editRequest.value = null
+      celebrationTss.value = request.tss
+    }
   }
   finally {
     loadingRequestedRide = false
@@ -629,6 +651,7 @@ onMounted(() => { editRequestTimer = setInterval(openRequestedRide, EDIT_REQUEST
 onUnmounted(() => {
   clearInterval(editRequestTimer)
   editRequestTimer = undefined
+  playPendingCelebration()
 })
 
 // ── Lifecycle ────────────────────────────────────────────────────────────
