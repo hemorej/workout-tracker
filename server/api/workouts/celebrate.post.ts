@@ -4,7 +4,7 @@
  * Atomically claims every auto-ingested workout the user hasn't been
  * congratulated for yet (`celebrate_pending`), flips the flag off and returns
  * them. A single UPDATE … RETURNING means two tabs/devices can't both get the
- * same ride, so the celebration plays exactly once.
+ * same ride. The celebration plays later, once the ride's edit form closes.
  *
  * Returns 200 { workouts: [{ id, date, name, tss }] } (empty when nothing is pending).
  */

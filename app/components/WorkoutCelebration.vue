@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
- * Confetti + encouraging message when an auto-uploaded ride has landed since
- * the user last looked. On mount, whenever the tab becomes visible again and
+ * Confetti + encouraging message for a new ride. For an auto-uploaded one, on
+ * mount, whenever the tab becomes visible again and
  * every minute while it stays visible, we claim pending rides from the server
  * (atomic, so it plays once) and ask the page to open the latest one's edit
- * form, for notes and RPE. Confetti is
+ * form, for notes and RPE; the page plays it once that form closes, via
+ * useCelebrationTss(). Confetti is
  * pure CSS: pieces are generated client-side only (after the claim), so there
  * is no SSR/hydration mismatch. The training days are then refreshed so the
  * new ride's card shows without a reload. Saving a new workout from a manually
- * uploaded FIT file plays it too, via useCelebrationTss().
+ * uploaded FIT file plays it the same way.
  */
 import { useTrainingStore } from '~/stores/training'
 import { pickCelebrationMessage } from '../../shared/utils/celebrationMessage'
@@ -30,6 +31,9 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 let busy = false
 let checkTimer: ReturnType<typeof setInterval> | undefined
 const editRequest = useRideEditRequest()
+const route = useRoute()
+// The claim is one-shot, so keep the ride here until it's celebrated, to survive a reload.
+const STORAGE_KEY = 'pending-celebration'
 
 function celebrate(tss: number) {
   const rand = (min: number, max: number) => min + Math.random() * (max - min)
@@ -55,6 +59,8 @@ function celebrate(tss: number) {
 }
 
 async function check() {
+  // Only the [[tab]] page can open the edit form; elsewhere, leave the ride unclaimed.
+  if (route.name !== 'tab') return
   // Don't claim while hidden: the display timer would expire unseen.
   if (busy || message.value || document.visibilityState !== 'visible') return
   busy = true
@@ -64,10 +70,12 @@ async function check() {
       { method: 'POST' },
     )
     if (workouts.length) {
-      // Several rides landed while away: celebrate the biggest effort.
-      celebrate(Math.max(...workouts.map(w => w.tss)))
       const latest = [...workouts].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id).at(-1)!
-      editRequest.value = { id: latest.id, date: latest.date }
+      // Several rides landed while away: celebrate the biggest effort, including
+      // one whose form is still waiting to open.
+      const tss = Math.max(editRequest.value?.tss ?? 0, ...workouts.map(w => w.tss))
+      editRequest.value = { id: latest.id, date: latest.date, tss }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(editRequest.value))
       // The loaded days predate the upload: re-fetch from the earliest new ride.
       await training.refreshFrom(workouts.map(w => w.date).sort()[0]!)
     }
@@ -81,13 +89,19 @@ watch(requestedTss, (tss) => {
   if (tss === null) return
   celebrate(tss)
   requestedTss.value = null
+  // A newer ride still waiting for its form stays stored.
+  if (!editRequest.value) localStorage.removeItem(STORAGE_KEY)
 })
+
+watch(() => route.name, check)
 
 function onVisible() {
   if (document.visibilityState === 'visible') check()
 }
 
 onMounted(() => {
+  try { editRequest.value ??= JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') }
+  catch { /* storage blocked: nothing to restore */ }
   check()
   checkTimer = setInterval(check, CHECK_MS)
   document.addEventListener('visibilitychange', onVisible)
