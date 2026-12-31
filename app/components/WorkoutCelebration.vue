@@ -31,6 +31,8 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 let busy = false
 let checkTimer: ReturnType<typeof setInterval> | undefined
 const editRequest = useRideEditRequest()
+// The claim is one-shot, so keep the ride here until it's celebrated, to survive a reload.
+const STORAGE_KEY = 'pending-celebration'
 
 function celebrate(tss: number) {
   const rand = (min: number, max: number) => min + Math.random() * (max - min)
@@ -70,6 +72,7 @@ async function check() {
       // one whose form is still waiting to open.
       const tss = Math.max(editRequest.value?.tss ?? 0, ...workouts.map(w => w.tss))
       editRequest.value = { id: latest.id, date: latest.date, tss }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(editRequest.value))
       // The loaded days predate the upload: re-fetch from the earliest new ride.
       await training.refreshFrom(workouts.map(w => w.date).sort()[0]!)
     }
@@ -83,6 +86,8 @@ watch(requestedTss, (tss) => {
   if (tss === null) return
   celebrate(tss)
   requestedTss.value = null
+  // A newer ride still waiting for its form stays stored.
+  if (!editRequest.value) localStorage.removeItem(STORAGE_KEY)
 })
 
 function onVisible() {
@@ -90,6 +95,8 @@ function onVisible() {
 }
 
 onMounted(() => {
+  try { editRequest.value ??= JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') }
+  catch { /* storage blocked: nothing to restore */ }
   check()
   checkTimer = setInterval(check, CHECK_MS)
   document.addEventListener('visibilitychange', onVisible)
