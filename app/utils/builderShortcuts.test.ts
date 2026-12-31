@@ -30,3 +30,10 @@ test('⌘/ and ⌘? open the help', () => {
   assert.equal(press('/', { ctrlKey: true }), 'help')
   assert.equal(press('/'), null)
 })
+
+test('the physical Slash key is not help when it types something else', () => {
+  const germanMinus = { code: 'Slash', ctrlKey: true }
+  const dvorakZ = { code: 'Slash', metaKey: true }
+  assert.equal(press('-', germanMinus), null)
+  assert.equal(press('z', dvorakZ), null)
+})

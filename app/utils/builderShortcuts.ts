@@ -6,7 +6,6 @@ export type BuilderShortcut =
 
 export interface ShortcutKey {
   key: string
-  code?: string
   shiftKey: boolean
   metaKey: boolean
   ctrlKey: boolean
@@ -27,8 +26,8 @@ export function builderShortcut(e: ShortcutKey): BuilderShortcut | null {
   // Ctrl stands in for ⌘ on Windows and Linux. Only the help alias takes a modifier,
   // so browser shortcuts such as ⌘D and ⌘← keep working.
   if (e.metaKey || e.ctrlKey) {
-    const slash = e.code === 'Slash' || e.key === '/' || e.key === '?'
-    return slash && !e.altKey ? 'help' : null
+    // Match the typed character: the physical Slash key is '-' or 'z' on other layouts.
+    return (e.key === '/' || e.key === '?') && !e.altKey ? 'help' : null
   }
   if (e.altKey) return null
   if (e.key === 'ArrowLeft') return e.shiftKey ? 'movePrevious' : 'selectPrevious'
