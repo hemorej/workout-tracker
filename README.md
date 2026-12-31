@@ -62,7 +62,8 @@ sprocket/
 │   ├── utils/
 │   │   ├── training.ts / trainingFilters.ts ← Training-tab day/week helpers; filter presets
 │   │   ├── trend.ts            ← Shared ▲/▼ trend-arrow helper
-│   │   └── blockDetect.ts      ← Training-block position detection for Suggest plan
+│   │   ├── blockDetect.ts      ← Training-block position detection for Suggest plan
+│   │   └── builderShortcuts.ts ← Workout builder key mapping and shortcut help list
 │   └── middleware/
 │       ├── auth.ts             ← Redirects guests → /login
 │       └── guest.ts            ← Redirects logged-in users → /
