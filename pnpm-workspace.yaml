@@ -13,6 +13,7 @@ minimumReleaseAge: 4320
 # patches you've manually verified): add the package name here.
 # Remove once the release is older than minimumReleaseAge.
 minimumReleaseAgeExclude:
+  - 'https-proxy-agent@7.0.7' # GHSA-vm7h-wv5r-wjv6; provenance-attested, diff is the fix only; remove after 2027-01-01
   - 'seroval@1.9.13' # GHSA-92vp-wvf4-2vcc; provenance-attested (GitHub Actions); remove after 2027-01-03
   - 'node-forge@1.7.0' # GHSA-v6p7-jm4p-3j8h, GHSA-5gg3-2xj6-mvj6, GHSA-48r5-wwq4-2qgr, GHSA-wvxr-g9gj-rrpp, GHSA-j6v4-636h-2898; no provenance, lib matches git tag v1.7.0; remove after 2027-01-03
 
