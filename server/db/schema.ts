@@ -248,8 +248,9 @@ export const workouts = pgTable(
 
     /**
      * True from the moment an auto-ingest (Wahoo webhook / Zwift upload)
-     * CREATES this row until the web app first shows the celebration for it
-     * (claimed atomically by POST /api/workouts/celebrate). Always false for
+     * CREATES this row until the web app claims it (atomically, by
+     * POST /api/workouts/celebrate); the celebration itself plays later, once
+     * the ride's edit form closes. Always false for
      * manual and pre-existing rows.
      */
     celebratePending: boolean('celebrate_pending').notNull().default(false),
