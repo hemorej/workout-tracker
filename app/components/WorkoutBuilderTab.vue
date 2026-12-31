@@ -306,8 +306,15 @@ const popoverLeft = computed(() => {
   }
   if (!Number.isFinite(minLeft)) return 0
   const center = (minLeft + maxRight) / 2
-  return Math.max(0, Math.min(center - POPOVER_WIDTH / 2, visibleWidth.value - POPOVER_WIDTH))
+  return Math.max(0, Math.min(center - POPOVER_WIDTH / 2, chartWidth.value - POPOVER_WIDTH))
 })
+
+// Long workouts overflow the chart: keep the popover, centred on its block, in view.
+watch([selectedId, popoverLeft], ([id, left]) => {
+  const el = chartScrollEl.value
+  if (id == null || !el) return
+  el.scrollLeft = Math.min(left, Math.max(el.scrollLeft, left + POPOVER_WIDTH - visibleWidth.value))
+}, { flush: 'post' })
 
 // ── Block mutations ──────────────────────────────────────────────────────
 
