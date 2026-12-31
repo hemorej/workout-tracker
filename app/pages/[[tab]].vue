@@ -721,13 +721,6 @@ function onKeydownTabShortcut(event: KeyboardEvent) {
   setTab(tabs[index]!.id)
 }
 
-function onKeydownSettingsEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && showUserSettings.value) closeUserSettings()
-}
-
-onMounted(() => document.addEventListener('keydown', onKeydownSettingsEscape))
-onUnmounted(() => document.removeEventListener('keydown', onKeydownSettingsEscape))
-
 onMounted(() => document.addEventListener('keydown', onKeydownTabShortcut))
 onUnmounted(() => document.removeEventListener('keydown', onKeydownTabShortcut))
 

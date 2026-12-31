@@ -10,7 +10,7 @@
  *
  * Emits:
  *   saved — settings were saved successfully; parent should close
- *   close — user pressed Cancel; parent should close
+ *   close — user pressed Cancel or Escape; parent should close
  */
 
 const emit = defineEmits<{
@@ -26,6 +26,8 @@ const loadFailed = ref(false)
 
 const weightKg = ref<number | null>(null)
 const trainingPlan = ref('')
+/** Values as loaded, to tell whether closing would lose edits. */
+let loaded = { weightKg: weightKg.value, trainingPlan: trainingPlan.value }
 
 async function loadSettings() {
   isLoading.value = true
@@ -34,6 +36,7 @@ async function loadSettings() {
     const data = await $fetch<{ weightKg: number | null, trainingPlan: string | null }>('/api/users/me')
     weightKg.value = data.weightKg
     trainingPlan.value = data.trainingPlan ?? ''
+    loaded = { weightKg: weightKg.value, trainingPlan: trainingPlan.value }
   }
   catch {
     loadFailed.value = true
@@ -44,6 +47,18 @@ async function loadSettings() {
 }
 
 onMounted(loadSettings)
+
+/** Escape leaves a field first, and never closes over unsaved edits or a running save. */
+function onEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  const target = e.target as HTMLElement | null
+  if (['INPUT', 'TEXTAREA'].includes(target?.tagName ?? '')) return target?.blur()
+  const dirty = weightKg.value !== loaded.weightKg || trainingPlan.value !== loaded.trainingPlan
+  if (!dirty && !isSaving.value) emit('close')
+}
+
+onMounted(() => document.addEventListener('keydown', onEscape))
+onUnmounted(() => document.removeEventListener('keydown', onEscape))
 
 async function handleSubmit() {
   if (isLoading.value || loadFailed.value) return
