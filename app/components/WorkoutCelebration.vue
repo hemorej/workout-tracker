@@ -31,6 +31,7 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 let busy = false
 let checkTimer: ReturnType<typeof setInterval> | undefined
 const editRequest = useRideEditRequest()
+const route = useRoute()
 // The claim is one-shot, so keep the ride here until it's celebrated, to survive a reload.
 const STORAGE_KEY = 'pending-celebration'
 
@@ -58,6 +59,8 @@ function celebrate(tss: number) {
 }
 
 async function check() {
+  // Only the [[tab]] page can open the edit form; elsewhere, leave the ride unclaimed.
+  if (route.name !== 'tab') return
   // Don't claim while hidden: the display timer would expire unseen.
   if (busy || message.value || document.visibilityState !== 'visible') return
   busy = true
@@ -89,6 +92,8 @@ watch(requestedTss, (tss) => {
   // A newer ride still waiting for its form stays stored.
   if (!editRequest.value) localStorage.removeItem(STORAGE_KEY)
 })
+
+watch(() => route.name, check)
 
 function onVisible() {
   if (document.visibilityState === 'visible') check()
