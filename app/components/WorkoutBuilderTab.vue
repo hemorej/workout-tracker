@@ -14,6 +14,7 @@
  */
 
 import { useCoachStore } from '~/stores/coach'
+import { BUILDER_SHORTCUT_HELP, builderShortcut } from '~/utils/builderShortcuts'
 import { useTrainingStore } from '~/stores/training'
 import { useZwiftLibraryStore, type LibraryPendingOpen } from '~/stores/zwiftLibrary'
 import type { ZwoBlock, ZwoMeta, ZwoZoneName } from '#shared/utils/zwo'
@@ -453,7 +454,18 @@ function duplicateBlock(id: number) {
 
 function deleteBlock(id: number) {
   editTiming(() => { blocks.value = blocks.value.filter(b => b.id !== id) })
+  // Nothing is selected after a removal. To select a neighbour instead, change this line.
   if (selectedId.value === id) selectedId.value = null
+}
+
+/** Inserts after the selected block, or at the end when nothing is selected, and selects it. */
+function insertBlock(block: Block) {
+  const idx = blocks.value.findIndex(b => b.id === selectedId.value)
+  const arr = [...blocks.value]
+  arr.splice(idx < 0 ? arr.length : idx + 1, 0, block)
+  editTiming(() => { blocks.value = arr })
+  nextId.value += 1
+  selectedId.value = block.id
 }
 
 function addBlock(type: 'warmup' | 'cooldown' | 'interval') {
@@ -461,23 +473,17 @@ function addBlock(type: 'warmup' | 'cooldown' | 'interval') {
   if (type === 'warmup') block = { id: nextId.value, type: 'warmup', duration: 300, powerStart: 0.5, powerEnd: 0.7, cadence: null }
   else if (type === 'cooldown') block = { id: nextId.value, type: 'cooldown', duration: 300, powerStart: 0.65, powerEnd: 0.45, cadence: null }
   else block = { id: nextId.value, type: 'interval', reps: 4, onDuration: 180, onPower: 1.0, onCadence: null, offDuration: 120, offPower: 0.55, offCadence: null }
-  blocks.value = [...blocks.value, block]
-  nextId.value += 1
-  selectedId.value = block.id
+  insertBlock(block)
 }
 
 function addSteady(pct: number) {
   const block: Block = { id: nextId.value, type: 'steady', duration: 300, power: pct, cadence: null }
-  blocks.value = [...blocks.value, block]
-  nextId.value += 1
-  selectedId.value = block.id
+  insertBlock(block)
 }
 
 function addFreeRide() {
   const block: Block = { id: nextId.value, type: 'freeride', duration: 300, ftpTest: false }
-  blocks.value = [...blocks.value, block]
-  nextId.value += 1
-  selectedId.value = block.id
+  insertBlock(block)
 }
 
 function clearWorkout() {
@@ -657,6 +663,64 @@ function download() {
     toast.add({ title: `Downloaded ${fileName}. Save it over the original in Zwift/Workouts.`, color: 'success' })
   }
 }
+
+// ── Keyboard shortcuts ───────────────────────────────────────────────────
+
+const shortcutsOpen = ref(false)
+
+/** With nothing selected, → picks the first block and ← the last. No wrap-around. */
+function selectAdjacent(dir: -1 | 1) {
+  const last = blocks.value.length - 1
+  const idx = blocks.value.findIndex(b => b.id === selectedId.value)
+  const next = idx < 0 ? (dir === 1 ? 0 : last) : Math.max(0, Math.min(last, idx + dir))
+  selectedId.value = blocks.value[next]?.id ?? null
+}
+
+function onShortcut(e: KeyboardEvent) {
+  const action = builderShortcut(e)
+  if (!action) return
+  // An open dialog or menu owns the keyboard, including its own Escape.
+  const overlayOpen = document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]') !== null
+
+  if (action === 'help') {
+    if (!shortcutsOpen.value && overlayOpen) return
+    e.preventDefault()
+    shortcutsOpen.value = !shortcutsOpen.value
+    return
+  }
+  if (overlayOpen) return
+
+  const target = e.target as HTMLElement | null
+  if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) {
+    // Escape leaves the field (committing its value); a second press deselects.
+    if (action === 'escape') target?.blur()
+    return
+  }
+  if (action === 'escape') return clearSelection()
+  if (action === 'download') {
+    if (!e.repeat && blocks.value.length) download()
+    return
+  }
+  if (action === 'selectPrevious' || action === 'selectNext') {
+    if (!blocks.value.length) return
+    e.preventDefault()
+    return selectAdjacent(action === 'selectNext' ? 1 : -1)
+  }
+
+  const id = selectedBlock.value?.id
+  if (id == null) return
+  e.preventDefault()
+  if (action === 'movePrevious') moveBlock(id, -1)
+  else if (action === 'moveNext') moveBlock(id, 1)
+  // A held key must not pile up copies or wipe several blocks.
+  else if (e.repeat) return
+  else if (action === 'duplicate') duplicateBlock(id)
+  else if (action === 'remove') deleteBlock(id)
+}
+
+// Capture phase: runs before a dialog's own handler closes it, so one Escape does one thing.
+onMounted(() => window.addEventListener('keydown', onShortcut, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true))
 </script>
 
 <template>
@@ -1413,6 +1477,19 @@ function download() {
       @close="libraryOpen = false"
       @open="onLibraryOpen"
     />
+
+    <UModal v-model:open="shortcutsOpen" title="Keyboard shortcuts" description="Available in the workout builder." :ui="{ content: 'max-w-sm' }">
+      <template #body>
+        <dl class="space-y-2.5">
+          <div v-for="s in BUILDER_SHORTCUT_HELP" :key="s.label" class="flex items-center justify-between gap-4">
+            <dt class="text-sm text-stone-600">{{ s.label }}</dt>
+            <dd class="flex gap-1.5">
+              <UKbd v-for="k in s.keys" :key="k" :value="k" />
+            </dd>
+          </div>
+        </dl>
+      </template>
+    </UModal>
   </div>
 </template>
 

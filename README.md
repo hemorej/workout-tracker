@@ -787,7 +787,7 @@ This codebase is intentionally annotated to be a learning reference. A few patte
 
 **Live projections without a round-trip** (`app/stores/training.ts`) — The store recomputes projected CTL/TSB locally using the same EMA constants as the server, including Suggest-plan draft values that aren't saved yet.
 
-**Structured workout builder** (`WorkoutBuilderTab.vue`) — Composes warmup/cooldown ramps, steady-power blocks, on/off intervals, free rides and text cues on a zone-colored timeline, then exports a Zwift `.zwo` file (parsed/serialized by `shared/utils/zwo.ts`, which treats its input as untrusted). State is local to the component; the only things crossing in are the AI-coach hand-off (`coach` store) and library workouts (`zwiftLibrary` store), whose edits leave only as a downloaded `.zwo`.
+**Structured workout builder** (`WorkoutBuilderTab.vue`) — Composes warmup/cooldown ramps, steady-power blocks, on/off intervals, free rides and text cues on a zone-colored timeline, then exports a Zwift `.zwo` file (parsed/serialized by `shared/utils/zwo.ts`, which treats its input as untrusted). State is local to the component; the only things crossing in are the AI-coach hand-off (`coach` store) and library workouts (`zwiftLibrary` store), whose edits leave only as a downloaded `.zwo`. New blocks go after the selected one (else at the end). Keyboard shortcuts are listed in `app/utils/builderShortcuts.ts` and shown in-app with ⌘/.
 
 **Secret-authed machine endpoints** — the Wahoo webhook, segments reconcile and Zwift sync routes sit outside session auth by design (`server/middleware/auth.ts` denies every /api route not listed in `shared/utils/authRules.ts`): each checks a constant-time shared-secret match as the very first thing it does.
 
