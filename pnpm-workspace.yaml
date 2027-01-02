@@ -15,7 +15,7 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - 'minimatch@11.0.33' # GHSA-58cg-cf7x-xrp8; provenance-attested (GitHub Actions); remove after 2027-01-03
   - '@isaacs/nonrecursive-glob-match@1.1.15' # needed by minimatch 11.0.33; provenance-attested (GitHub Actions); remove after 2027-01-03
-  - 'tar@8.2.4' # GHSA-3c99-vr5j-vjcc, GHSA-3p46-7fcv-8jh8, GHSA-qxm3-8v55-5657; provenance-attested (GitHub Actions); remove after 2027-01-04
+  - 'tar@8.2.5' # GHSA-23fc-gqmc-76f3, GHSA-7xf5-cm36-hcj7; provenance-attested (GitHub Actions); remove after 2027-01-05
   - 'seroval@1.9.13' # GHSA-92vp-wvf4-2vcc; provenance-attested (GitHub Actions); remove after 2027-01-03
   - 'node-forge@1.7.0' # GHSA-v6p7-jm4p-3j8h, GHSA-5gg3-2xj6-mvj6, GHSA-48r5-wwq4-2qgr, GHSA-wvxr-g9gj-rrpp, GHSA-j6v4-636h-2898; no provenance, lib matches git tag v1.7.0; remove after 2027-01-03
 
@@ -36,7 +36,8 @@ overrides:
   # APIs that 8.x removed; only safe while nothing runs its archive commands.
   # GHSA-4fq2-59rh-c7cw: fixed in 8.1.9.
   # GHSA-3c99-vr5j-vjcc / GHSA-3p46-7fcv-8jh8 / GHSA-qxm3-8v55-5657: fixed in 8.2.4.
-  'tar@7': '8.2.4'
+  # GHSA-23fc-gqmc-76f3 / GHSA-7xf5-cm36-hcj7: fixed in 8.2.5.
+  'tar@7': '8.2.5'
 
 # Build/dev-time only transitive deps of nuxt > nitropack (listhen dev server,
 # globby file matching); neither ships in .output. Remove once patched upstream.
