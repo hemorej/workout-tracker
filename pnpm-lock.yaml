@@ -14,7 +14,7 @@ overrides:
   '@nuxt/devtools': '-'
   esbuild: '>=0.28.1'
   minimatch@10: ^11.0.1
-  tar@7: 8.2.4
+  tar@7: 8.2.5
 
 importers:
 
@@ -3640,8 +3640,8 @@ packages:
   tar-stream@3.2.2:
     resolution: {integrity: sha512-+8NeqHRjQWH9nYlwo2gamAMImZCVzI4UoEgDpWorBt9OEfppiZn+uSkskzQKPWIZyji/C8fpWO7u69G0DX0tbg==}
 
-  tar@8.2.4:
-    resolution: {integrity: sha512-AuMVS/ogNu+hQOm99w0Xp5ploZmO7EbPxXEV7hwy3E5IWj5eRdoO8CaXRdHHhascsTVN7DcGrVTb/YWpOajjiw==}
+  tar@8.2.5:
+    resolution: {integrity: sha512-JHDk3SXXxk0I/sPA8NIBN4q8vsPMZVXKFE5lDs9c/5nTpmC2SjAhOnj7UERDyEnHzRxOW5vOSZ+IiIQUpTyQkA==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -4680,7 +4680,7 @@ snapshots:
       node-fetch: 2.7.0
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 8.2.4
+      tar: 8.2.5
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -8219,7 +8219,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.2.4: {}
+  tar@8.2.5: {}
 
   teex@1.0.1:
     dependencies:
